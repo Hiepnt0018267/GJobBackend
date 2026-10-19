@@ -30,6 +30,7 @@ def _user(role: UserRole, name: str) -> User:
             password_hash=hash_password("password123"),
             full_name=name,
             role=role,
+            email_verified=True,
         )
         db.add(user)
         db.commit()

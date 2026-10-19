@@ -7,7 +7,10 @@ from app.repositories.user_repository import UserRepository
 from app.schemas.user import UpdateProfileRequest, UserProfile
 
 # Fields that are NEVER allowed to be changed through the profile update API
-_IMMUTABLE_FIELDS = {"role", "is_active", "email", "password_hash", "id", "created_at"}
+_IMMUTABLE_FIELDS = {
+    "role", "is_active", "email", "email_verified", "email_verified_at",
+    "auth_version", "password_hash", "id", "created_at",
+}
 
 
 class UserService:

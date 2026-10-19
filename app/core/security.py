@@ -7,8 +7,26 @@ from jose import JWTError, jwt
 from app.core.config import settings
 
 
+class PasswordPolicyError(ValueError):
+    """Raised when a password does not satisfy the shared account policy."""
+
+
+def validate_password_policy(password: str) -> str:
+    """Validate passwords before bcrypt sees them.
+
+    bcrypt only considers the first 72 bytes. Rejecting longer UTF-8 input avoids
+    silently treating distinct passwords as the same credential.
+    """
+    if len(password) < 8 or not password.strip():
+        raise PasswordPolicyError("Password must contain at least 8 non-blank characters.")
+    if len(password.encode("utf-8")) > 72:
+        raise PasswordPolicyError("Password must not exceed 72 UTF-8 bytes.")
+    return password
+
+
 def hash_password(plain_password: str) -> str:
     """Hash a plain-text password using bcrypt."""
+    validate_password_policy(plain_password)
     salt = bcrypt.gensalt()
     hashed = bcrypt.hashpw(plain_password.encode("utf-8"), salt)
     return hashed.decode("utf-8")

@@ -12,6 +12,7 @@ from app.core.config import settings
 from app.core.database import SessionLocal
 from app.main import app
 from app.models.user import User
+from auth_helpers import mark_email_verified
 
 
 client = TestClient(app)
@@ -30,6 +31,7 @@ def _token() -> tuple[str, str]:
         json={"email": email, "password": "password123", "full_name": "Task 12D", "role": "CANDIDATE"},
     )
     assert registered.status_code == 201, registered.text
+    mark_email_verified(email)
     logged_in = client.post("/api/v1/auth/login", json={"email": email, "password": "password123"})
     assert logged_in.status_code == 200, logged_in.text
     db = SessionLocal()

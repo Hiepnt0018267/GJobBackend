@@ -32,6 +32,7 @@ def _create_user(role: UserRole) -> User:
             password_hash=hash_password("password123"),
             full_name="Task 10E User",
             role=role,
+            email_verified=True,
         )
         db.add(user)
         db.commit()

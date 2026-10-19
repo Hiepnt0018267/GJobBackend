@@ -22,6 +22,7 @@ from app.routers.job_recommendations import router as job_recommendations_router
 from app.routers.notifications import router as notifications_router
 from app.routers.subscriptions import router as subscriptions_router
 from app.routers.payments import router as payments_router
+from app.routers.account import router as account_router
 
 app = FastAPI(
     title="GJob Backend API",
@@ -64,6 +65,7 @@ app.include_router(job_recommendations_router, prefix="/api/v1")
 app.include_router(notifications_router, prefix="/api/v1")
 app.include_router(subscriptions_router, prefix="/api/v1")
 app.include_router(payments_router, prefix="/api/v1")
+app.include_router(account_router, prefix="/api/v1")
 
 
 

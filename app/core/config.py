@@ -9,6 +9,18 @@ class Settings(BaseSettings):
     SECRET_KEY: str
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    FRONTEND_BASE_URL: str = "http://localhost:5173"
+    EMAIL_VERIFICATION_TOKEN_TTL_MINUTES: int = Field(default=30, ge=5, le=1440)
+    PASSWORD_RESET_TOKEN_TTL_MINUTES: int = Field(default=30, ge=5, le=1440)
+    EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS: int = Field(default=60, ge=1, le=3600)
+    MAIL_HOST: str | None = None
+    MAIL_PORT: int = Field(default=587, ge=1, le=65535)
+    MAIL_USERNAME: str | None = None
+    MAIL_PASSWORD: str | None = None
+    MAIL_FROM: str | None = None
+    MAIL_FROM_NAME: str = "GJob"
+    MAIL_STARTTLS: bool = True
+    MAIL_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0, le=60)
     SEPAY_WEBHOOK_SECRET: str | None = None
     SEPAY_BANK_NAME: str | None = None
     SEPAY_BANK_BIN: str | None = None

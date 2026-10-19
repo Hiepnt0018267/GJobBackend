@@ -508,6 +508,8 @@ def test_regression_login():
     client.post("/api/v1/auth/register", json={
         "email": email, "password": "password123", "full_name": "Login User",
     })
+    from auth_helpers import mark_email_verified
+    mark_email_verified(email)
     resp = client.post("/api/v1/auth/login", json={"email": email, "password": "password123"})
     assert resp.status_code == 200
     assert "access_token" in resp.json()
@@ -518,6 +520,8 @@ def test_regression_users_me():
     client.post("/api/v1/auth/register", json={
         "email": email, "password": "password123", "full_name": "Me User",
     })
+    from auth_helpers import mark_email_verified
+    mark_email_verified(email)
     login = client.post("/api/v1/auth/login", json={"email": email, "password": "password123"})
     token = login.json()["access_token"]
     resp = client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {token}"})

@@ -4,7 +4,18 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.models.user import User
-from app.schemas.auth import LoginRequest, LoginResponse, RegisterRequest, RegisterResponse, UserPublic
+from app.schemas.auth import (
+    EmailRequest,
+    LoginRequest,
+    LoginResponse,
+    MessageResponse,
+    RegisterRequest,
+    RegisterResponse,
+    ResetPasswordRequest,
+    UserPublic,
+    VerifyEmailRequest,
+    VerifyEmailResponse,
+)
 from app.services.auth_service import AuthService
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -20,7 +31,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     service = AuthService(db)
     user = service.register(payload)
     return RegisterResponse(
-        message="Account created successfully.",
+        message="Account created. Please verify your email before signing in.",
         user=UserPublic.model_validate(user),
     )
 
@@ -34,6 +45,33 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
     service = AuthService(db)
     return service.login(payload)
+
+
+@router.post("/resend-verification", response_model=MessageResponse, status_code=status.HTTP_202_ACCEPTED)
+def resend_verification(payload: EmailRequest, db: Session = Depends(get_db)):
+    message = AuthService(db).resend_verification(str(payload.email))
+    return MessageResponse(message=message)
+
+
+@router.post("/verify-email", response_model=VerifyEmailResponse)
+def verify_email(payload: VerifyEmailRequest, db: Session = Depends(get_db)):
+    user = AuthService(db).verify_email(payload.token)
+    return VerifyEmailResponse(
+        message="Email address verified successfully.",
+        user=UserPublic.model_validate(user),
+    )
+
+
+@router.post("/forgot-password", response_model=MessageResponse, status_code=status.HTTP_202_ACCEPTED)
+def forgot_password(payload: EmailRequest, db: Session = Depends(get_db)):
+    message = AuthService(db).forgot_password(str(payload.email))
+    return MessageResponse(message=message)
+
+
+@router.post("/reset-password", response_model=MessageResponse)
+def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+    AuthService(db).reset_password(payload.token, payload.new_password)
+    return MessageResponse(message="Password reset successfully. Please sign in again.")
 
 
 @router.get(

@@ -39,6 +39,7 @@ def _create_user(role: UserRole) -> User:
             full_name=f"Monetization {role.value}",
             role=role,
             is_active=True,
+            email_verified=True,
         )
         db.add(user)
         db.commit()

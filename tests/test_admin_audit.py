@@ -12,6 +12,7 @@ from app.models.cv import CV
 from app.models.cv_template import CVTemplate, CVTemplateLayoutKey
 from app.models.job import Job, JobStatus
 from app.models.user import User, UserRole
+from auth_helpers import mark_email_verified
 
 
 client = TestClient(app)
@@ -47,6 +48,7 @@ def _token(role: UserRole, full_name: str = "Task 10H Candidate") -> tuple[str, 
             user_id = str(db.scalar(select(User.id).where(User.email == email)))
         finally:
             db.close()
+        mark_email_verified(email)
     login = client.post("/api/v1/auth/login", json={"email": email, "password": "password123"})
     assert login.status_code == 200, login.text
     return login.json()["access_token"], user_id

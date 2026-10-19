@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from auth_helpers import mark_email_verified
 
 client = TestClient(app)
 
@@ -31,6 +32,7 @@ def _register_and_login(role: str = "CANDIDATE") -> dict:
         "full_name": f"Test {role}",
         "role": role,
     })
+    mark_email_verified(email)
     resp = client.post(f"{AUTH_BASE}/login", json={"email": email, "password": password})
     data = resp.json()
     return {
