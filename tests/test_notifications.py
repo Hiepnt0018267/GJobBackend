@@ -24,7 +24,7 @@ EMAIL_PREFIX = "task16a_"
 
 
 def _headers(user_id: uuid.UUID) -> dict[str, str]:
-    token = create_access_token({"sub": str(user_id)})
+    token = create_access_token({"sub": str(user_id), "auth_version": 0})
     return {"Authorization": f"Bearer {token}"}
 
 

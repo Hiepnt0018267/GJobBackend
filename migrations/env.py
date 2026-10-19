@@ -24,6 +24,7 @@ import app.models.cv_job_match  # noqa: F401 -- registers derived CV/Job matches
 import app.models.notification  # noqa: F401 -- registers shared notifications
 import app.models.subscription  # noqa: F401 -- registers subscription catalog and history
 import app.models.payment  # noqa: F401 -- registers payment orders and provider transactions
+import app.models.auth_token  # noqa: F401 -- registers email verification/reset tokens
 
 # â”€â”€ Alembic Config â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 config = context.config

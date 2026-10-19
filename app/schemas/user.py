@@ -22,6 +22,8 @@ class UserProfile(BaseModel):
     address: Optional[str]
     bio: Optional[str]
     is_active: bool
+    email_verified: bool
+    email_verified_at: Optional[datetime]
     created_at: datetime
     updated_at: datetime
 

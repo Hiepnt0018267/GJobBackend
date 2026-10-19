@@ -67,6 +67,17 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    token_auth_version = payload.get("auth_version")
+    if not isinstance(token_auth_version, int) or token_auth_version != user.auth_version:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "code": "AUTH_SESSION_INVALIDATED",
+                "message": "This authentication session is no longer valid.",
+            },
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

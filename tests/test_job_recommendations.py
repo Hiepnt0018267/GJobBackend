@@ -42,7 +42,11 @@ class _World:
             db.add(user)
             db.commit()
             self.users.append(user.id)
-            return user.id, create_access_token({"sub": str(user.id), "role": role.value})
+            return user.id, create_access_token({
+                "sub": str(user.id),
+                "role": role.value,
+                "auth_version": user.auth_version,
+            })
         finally:
             db.close()
 

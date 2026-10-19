@@ -53,6 +53,7 @@ def _create_user(role: UserRole = UserRole.RECRUITER) -> tuple[User, str]:
             full_name="Payment Test User",
             role=role,
             is_active=True,
+            email_verified=True,
         )
         db.add(user)
         db.commit()

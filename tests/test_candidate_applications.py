@@ -10,6 +10,7 @@ from app.main import app
 from app.models.application import JobApplication, JobApplicationStatus
 from app.models.job import Job, JobStatus
 from app.models.user import User, UserRole
+from auth_helpers import mark_email_verified
 
 
 client = TestClient(app)
@@ -26,6 +27,7 @@ def _token(role: str = "CANDIDATE") -> str:
         json={"email": email, "password": "password123", "full_name": "Task 11A", "role": role},
     )
     assert response.status_code == 201, response.text
+    mark_email_verified(email)
     login = client.post("/api/v1/auth/login", json={"email": email, "password": "password123"})
     assert login.status_code == 200, login.text
     return login.json()["access_token"]

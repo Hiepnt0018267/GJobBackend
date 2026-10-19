@@ -64,6 +64,7 @@ def _create_user(role: UserRole = UserRole.CANDIDATE) -> tuple[User, str]:
         password_hash=hash_password("password123"),
         full_name="CV Extraction Test",
         role=role,
+        email_verified=True,
     )
     db = SessionLocal()
     try:

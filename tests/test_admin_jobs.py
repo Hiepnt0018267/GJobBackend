@@ -13,6 +13,7 @@ from app.models.cv import CV
 from app.models.job import Job, JobStatus
 from app.models.recruiter_profile import RecruiterProfile
 from app.models.user import User, UserRole
+from auth_helpers import mark_email_verified
 
 
 client = TestClient(app)
@@ -30,6 +31,7 @@ def _token(role: str = "CANDIDATE") -> str:
     email = f"task10a_{uuid.uuid4().hex[:12]}@example.com"
     registered = client.post("/api/v1/auth/register", json={"email": email, "password": "password123", "full_name": "Task 10A", "role": role})
     assert registered.status_code == 201, registered.text
+    mark_email_verified(email)
     response = client.post("/api/v1/auth/login", json={"email": email, "password": "password123"})
     assert response.status_code == 200, response.text
     return response.json()["access_token"]

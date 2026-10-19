@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.core.database import SessionLocal
 from app.models.job import Job, JobStatus
+from auth_helpers import mark_email_verified
 
 
 client = TestClient(app)
@@ -17,6 +18,7 @@ def _token(role="RECRUITER"):
     client.post("/api/v1/auth/register", json={
         "email": email, "password": "password123", "full_name": "Task 06A", "role": role,
     })
+    mark_email_verified(email)
     response = client.post("/api/v1/auth/login", json={"email": email, "password": "password123"})
     return response.json()["access_token"]
 

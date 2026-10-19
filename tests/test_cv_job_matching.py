@@ -557,7 +557,11 @@ def test_candidate_rejects_non_approved_job_and_match_cascades_with_cv() -> None
 
 
 def _headers(user: User) -> dict[str, str]:
-    token = create_access_token({"sub": str(user.id), "role": user.role.value})
+    token = create_access_token({
+        "sub": str(user.id),
+        "role": user.role.value,
+        "auth_version": user.auth_version,
+    })
     return {"Authorization": f"Bearer {token}"}
 
 

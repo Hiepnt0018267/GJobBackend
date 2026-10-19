@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from app.core.database import SessionLocal
 from app.main import app
 from app.models.job import Job, JobStatus
+from auth_helpers import mark_email_verified
 
 client = TestClient(app)
 BASE = "/api/v1/recruiters"
@@ -18,6 +19,7 @@ def _register_and_login(role: str = "RECRUITER") -> dict[str, str]:
     email = f"recruiter_{uuid.uuid4().hex[:10]}@example.com"
     registration = client.post("/api/v1/auth/register", json={"email": email, "password": "password123", "full_name": "Recruiter Test", "role": role})
     assert registration.status_code == 201, registration.text
+    mark_email_verified(email)
     login = client.post("/api/v1/auth/login", json={"email": email, "password": "password123"})
     assert login.status_code == 200, login.text
     return {"email": email, "token": login.json()["access_token"], "id": login.json()["user"]["id"]}

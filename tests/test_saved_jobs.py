@@ -9,6 +9,7 @@ from app.main import app
 from app.models.job import Job, JobStatus, SalaryType, WorkMode
 from app.models.saved_job import SavedJob
 from app.models.user import User
+from auth_helpers import mark_email_verified
 
 
 client = TestClient(app)
@@ -33,6 +34,7 @@ def _identity(role: str = "CANDIDATE") -> dict[str, str]:
         },
     )
     assert registration.status_code == 201, registration.text
+    mark_email_verified(email)
     login = client.post(
         "/api/v1/auth/login",
         json={"email": email, "password": "password123"},

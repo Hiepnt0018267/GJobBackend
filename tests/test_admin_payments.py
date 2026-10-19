@@ -33,6 +33,7 @@ def _create_user(role: UserRole) -> tuple[User, str]:
             full_name=f"Admin payment {role.value}",
             role=role,
             is_active=True,
+            email_verified=True,
         )
         db.add(user)
         db.commit()

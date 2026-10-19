@@ -38,6 +38,7 @@ def _user_and_token(role: UserRole) -> tuple[User, str]:
             full_name="Entitlement test",
             role=role,
             is_active=True,
+            email_verified=True,
         )
         db.add(user)
         db.commit()
