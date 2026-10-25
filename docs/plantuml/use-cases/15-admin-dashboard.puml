@@ -1,0 +1,24 @@
+@startuml
+title GJob - Dashboard quản trị
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Quản trị viên" as Admin
+
+rectangle "Dashboard quản trị" {
+  usecase "Xem dashboard" as Dashboard
+  usecase "Xem thống kê người dùng" as UserStats
+  usecase "Xem thống kê tin tuyển dụng" as JobStats
+  usecase "Xem thống kê đơn ứng tuyển" as ApplicationStats
+  usecase "Xem thống kê mẫu CV" as TemplateStats
+  usecase "Xem hoạt động gần đây" as RecentActivity
+}
+
+Admin --> Dashboard
+Dashboard .> UserStats : <<include>>
+Dashboard .> JobStats : <<include>>
+Dashboard .> ApplicationStats : <<include>>
+Dashboard .> TemplateStats : <<include>>
+Dashboard .> RecentActivity : <<include>>
+@enduml

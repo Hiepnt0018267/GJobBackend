@@ -95,6 +95,9 @@ def _cleanup() -> None:
                 SubscriptionPlan.name: "Miễn phí",
                 SubscriptionPlan.description: None,
                 SubscriptionPlan.price: Decimal("0"),
+                SubscriptionPlan.discount_percent: None,
+                SubscriptionPlan.discount_starts_at: None,
+                SubscriptionPlan.discount_ends_at: None,
                 SubscriptionPlan.currency: "VND",
                 SubscriptionPlan.billing_period: BillingPeriod.NONE,
                 SubscriptionPlan.duration_days: None,
@@ -107,6 +110,9 @@ def _cleanup() -> None:
                 SubscriptionPlan.name: "PRO tháng",
                 SubscriptionPlan.description: None,
                 SubscriptionPlan.price: Decimal("99000"),
+                SubscriptionPlan.discount_percent: None,
+                SubscriptionPlan.discount_starts_at: None,
+                SubscriptionPlan.discount_ends_at: None,
                 SubscriptionPlan.currency: "VND",
                 SubscriptionPlan.billing_period: BillingPeriod.MONTHLY,
                 SubscriptionPlan.duration_days: 30,
@@ -164,6 +170,21 @@ def test_plan_create_validation_duplicate_and_pagination() -> None:
     assert created.json()["price"] == "150000"
     assert client.post(ADMIN_PLANS, headers=_headers(admin_token), json=payload).status_code == 409
 
+    yearly = client.post(
+        ADMIN_PLANS,
+        headers=_headers(admin_token),
+        json={
+            **payload,
+            "code": "TEST_PRO_YEARLY",
+            "name": "Test Pro yearly",
+            "billing_period": "YEARLY",
+            "duration_days": 365,
+        },
+    )
+    assert yearly.status_code == 201, yearly.text
+    assert yearly.json()["billing_period"] == "YEARLY"
+    assert yearly.json()["duration_days"] == 365
+
     for invalid in (
         {**payload, "code": "TEST_NEGATIVE", "price": "-1"},
         {**payload, "code": "TEST_ZERO", "price": "0"},
@@ -184,6 +205,53 @@ def test_plan_create_validation_duplicate_and_pagination() -> None:
     plan_id = created.json()["id"]
     assert client.get(f"{ADMIN_PLANS}/{plan_id}", headers=_headers(admin_token)).status_code == 200
     assert client.delete(f"{ADMIN_PLANS}/{plan_id}", headers=_headers(admin_token)).status_code == 405
+
+
+def test_admin_can_schedule_and_clear_plan_discount() -> None:
+    _, admin_token = _token(UserRole.ADMIN)
+    plan = _plan("PRO_MONTHLY")
+    now = datetime.now(timezone.utc)
+    discounted = client.patch(
+        f"{ADMIN_PLANS}/{plan.id}",
+        headers=_headers(admin_token),
+        json={
+            "discount_percent": 20,
+            "discount_starts_at": (now - timedelta(minutes=1)).isoformat(),
+            "discount_ends_at": (now + timedelta(days=2)).isoformat(),
+        },
+    )
+    assert discounted.status_code == 200, discounted.text
+    assert discounted.json()["discount_percent"] == 20
+    assert discounted.json()["discount_is_active"] is True
+    assert discounted.json()["discounted_price"] == "79200"
+
+    invalid = client.patch(
+        f"{ADMIN_PLANS}/{plan.id}",
+        headers=_headers(admin_token),
+        json={
+            "discount_percent": 10,
+            "discount_starts_at": (now + timedelta(days=2)).isoformat(),
+            "discount_ends_at": (now + timedelta(days=1)).isoformat(),
+        },
+    )
+    assert invalid.status_code == 422
+
+    free = _plan("FREE")
+    assert client.patch(
+        f"{ADMIN_PLANS}/{free.id}",
+        headers=_headers(admin_token),
+        json={"discount_percent": 10},
+    ).status_code == 422
+
+    cleared = client.patch(
+        f"{ADMIN_PLANS}/{plan.id}",
+        headers=_headers(admin_token),
+        json={"discount_percent": None, "discount_starts_at": None, "discount_ends_at": None},
+    )
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["discount_percent"] is None
+    assert cleared.json()["discount_is_active"] is False
+    assert cleared.json()["discounted_price"] is None
 
 
 def test_free_fallback_for_recruiter_only_and_never_creates_free_history() -> None:
@@ -448,6 +516,68 @@ def test_admin_recruiter_list_reports_effective_plans_without_n_plus_one() -> No
     assert by_id[str(pro_recruiter.id)]["effective_plan"]["code"] == "PRO_MONTHLY"
     assert by_id[str(expired_recruiter.id)]["effective_plan"]["code"] == "FREE"
     assert selects <= 4
+
+
+def test_admin_recruiter_list_supports_search_status_and_plan_filters() -> None:
+    free_recruiter, _ = _token(UserRole.RECRUITER)
+    inactive_recruiter, _ = _token(UserRole.RECRUITER)
+    pro_recruiter, _ = _token(UserRole.RECRUITER)
+    _, admin_token = _token(UserRole.ADMIN)
+    plan = _plan()
+
+    db = SessionLocal()
+    try:
+        db.query(User).filter(User.id == free_recruiter.id).update(
+            {User.full_name: "Searchable Alpha Company"}
+        )
+        db.query(User).filter(User.id == inactive_recruiter.id).update(
+            {User.is_active: False}
+        )
+        db.commit()
+    finally:
+        db.close()
+
+    assert client.post(
+        f"/api/v1/admin/recruiters/{pro_recruiter.id}/subscription",
+        headers=_headers(admin_token),
+        json={"plan_id": str(plan.id)},
+    ).status_code == 200
+
+    search_response = client.get(
+        "/api/v1/admin/recruiters",
+        params={"search": "searchable alpha"},
+        headers=_headers(admin_token),
+    )
+    assert search_response.status_code == 200, search_response.text
+    assert [item["id"] for item in search_response.json()["items"]] == [str(free_recruiter.id)]
+
+    inactive_response = client.get(
+        "/api/v1/admin/recruiters",
+        params={"is_active": False},
+        headers=_headers(admin_token),
+    )
+    assert inactive_response.status_code == 200, inactive_response.text
+    assert [item["id"] for item in inactive_response.json()["items"]] == [
+        str(inactive_recruiter.id)
+    ]
+
+    paid_response = client.get(
+        "/api/v1/admin/recruiters",
+        params={"plan_code": "pro_monthly"},
+        headers=_headers(admin_token),
+    )
+    assert paid_response.status_code == 200, paid_response.text
+    assert [item["id"] for item in paid_response.json()["items"]] == [str(pro_recruiter.id)]
+
+    free_response = client.get(
+        "/api/v1/admin/recruiters",
+        params={"plan_code": "FREE"},
+        headers=_headers(admin_token),
+    )
+    assert free_response.status_code == 200, free_response.text
+    free_ids = {item["id"] for item in free_response.json()["items"]}
+    assert {str(free_recruiter.id), str(inactive_recruiter.id)} <= free_ids
+    assert str(pro_recruiter.id) not in free_ids
 
 
 def test_grant_rolls_back_old_cancellation_when_new_insert_fails(monkeypatch) -> None:

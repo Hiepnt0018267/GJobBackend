@@ -1,0 +1,28 @@
+@startuml
+title GJob - Phân tích CV bằng AI
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Ứng viên" as Candidate
+actor "Dịch vụ AI" as AI
+
+rectangle "Phân tích CV" {
+  usecase "Yêu cầu phân tích CV" as AnalyzeCV
+  usecase "Xem kết quả phân tích gần nhất" as ViewResult
+  usecase "Kiểm tra kết quả AI" as ReviewResult
+  usecase "Chỉnh sửa dữ liệu được trích xuất" as EditResult
+  usecase "Xác nhận kết quả phân tích" as ConfirmResult
+}
+
+Candidate --> AnalyzeCV
+Candidate --> ViewResult
+Candidate --> ReviewResult
+Candidate --> EditResult
+Candidate --> ConfirmResult
+
+ReviewResult .> ViewResult : <<include>>
+EditResult .> ReviewResult : <<extend>>
+ConfirmResult .> ReviewResult : <<include>>
+AI --> AnalyzeCV
+@enduml

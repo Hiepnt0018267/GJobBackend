@@ -17,6 +17,8 @@ class RecruiterProfileResponse(BaseModel):
     company_logo_url: Optional[str]
     industry: Optional[str]
     company_size: Optional[int]
+    profile_completed: bool
+    missing_required_fields: list[str]
     created_at: datetime
     updated_at: datetime
 

@@ -11,7 +11,7 @@ from app.models.job import Job, JobStatus
 from app.models.payment import PaymentDisposition, PaymentOrder, PaymentOrderStatus, PaymentTransaction
 from app.models.recruiter_profile import RecruiterProfile
 from app.models.saved_job import SavedJob
-from app.models.user import User, UserRole
+from app.models.user import User, UserAccountStatus, UserRole
 
 
 class AdminUserRepository:
@@ -24,6 +24,7 @@ class AdminUserRepository:
         self,
         role: UserRole | None,
         is_active: bool | None,
+        account_status: UserAccountStatus | None,
         search: str | None,
         page: int,
         page_size: int,
@@ -42,6 +43,21 @@ class AdminUserRepository:
             query = query.filter(User.role == role)
         if is_active is not None:
             query = query.filter(User.is_active.is_(is_active))
+        if account_status is UserAccountStatus.PENDING:
+            query = query.filter(
+                User.role != UserRole.ADMIN,
+                User.email_verified.is_(False),
+            )
+        elif account_status is UserAccountStatus.ACTIVE:
+            query = query.filter(
+                or_(User.role == UserRole.ADMIN, User.email_verified.is_(True)),
+                User.is_active.is_(True),
+            )
+        elif account_status is UserAccountStatus.INACTIVE:
+            query = query.filter(
+                or_(User.role == UserRole.ADMIN, User.email_verified.is_(True)),
+                User.is_active.is_(False),
+            )
 
         total = query.count()
         items = (

@@ -27,6 +27,7 @@ from app.schemas.cv_extraction_wire import (
     CVExtractionProviderResponse,
     validate_reconciled_provider_response,
 )
+from app.schemas.cv_optional_field_sanitizer import sanitize_optional_cv_fields
 from app.services.cv_text_extraction_service import (
     CVTextExtractionService,
     UploadedCVTextSource,
@@ -212,6 +213,12 @@ class CVStructuredExtractionService:
                             )
                             if hasattr(payload, "model_dump"):
                                 payload = payload.model_dump(mode="json", exclude_unset=True)
+                            # Gemini may return a raw dict while Ollama validates the
+                            # wire model inside its provider. The shared sanitizer is
+                            # idempotent, so this boundary safely covers both paths.
+                            payload = sanitize_optional_cv_fields(
+                                payload, diagnostics=diagnostics
+                            )
                             try:
                                 with stage('source_date_resolution_ms'):
                                     resolution = reconcile_source_grounded_dates(normalized_text, payload)

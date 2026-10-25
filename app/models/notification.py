@@ -22,6 +22,7 @@ class NotificationType(StrEnum):
 
 
 class NotificationTargetType(StrEnum):
+    USER = "USER"
     APPLICATION = "APPLICATION"
     JOB = "JOB"
     CV = "CV"

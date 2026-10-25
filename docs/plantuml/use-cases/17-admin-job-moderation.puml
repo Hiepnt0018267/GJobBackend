@@ -1,0 +1,35 @@
+@startuml
+title GJob - Kiểm duyệt tin tuyển dụng
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Quản trị viên" as Admin
+
+rectangle "Kiểm duyệt tin tuyển dụng" {
+  usecase "Xem danh sách tin chờ duyệt" as PendingJobs
+  usecase "Tìm kiếm và lọc tin" as FilterJobs
+  usecase "Xem chi tiết tin" as ViewJob
+  usecase "Xem nhà tuyển dụng đăng tin" as ViewPublisher
+  usecase "Phê duyệt tin" as ApproveJob
+  usecase "Từ chối tin và ghi lý do" as RejectJob
+}
+
+Admin --> PendingJobs
+Admin --> FilterJobs
+Admin --> ViewJob
+Admin --> ViewPublisher
+Admin --> ApproveJob
+Admin --> RejectJob
+
+FilterJobs .> PendingJobs : <<extend>>
+ViewJob .> PendingJobs : <<extend>>
+ViewPublisher .> ViewJob : <<extend>>
+ApproveJob .> ViewJob : <<extend>>
+RejectJob .> ViewJob : <<extend>>
+
+note right of ApproveJob
+  Kết quả kiểm duyệt được gửi
+  cho nhà tuyển dụng qua thông báo.
+end note
+@enduml

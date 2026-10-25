@@ -44,6 +44,20 @@ class JobRepository:
     def __init__(self, db: Session) -> None:
         self.db = db
 
+    def get_recruiter_profiles(
+        self,
+        recruiter_ids: set[uuid.UUID],
+    ) -> dict[uuid.UUID, RecruiterProfile]:
+        """Load public company profiles in one query for job-card projection."""
+        if not recruiter_ids:
+            return {}
+        profiles = (
+            self.db.query(RecruiterProfile)
+            .filter(RecruiterProfile.user_id.in_(recruiter_ids))
+            .all()
+        )
+        return {profile.user_id: profile for profile in profiles}
+
     # ── Public listing ────────────────────────────────────────────────────────
 
     def _public_jobs_query(

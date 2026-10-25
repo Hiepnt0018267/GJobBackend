@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.dependencies import require_role
 from app.models.job import JobStatus
-from app.models.user import User, UserRole
+from app.models.user import User, UserAccountStatus, UserRole
 from app.schemas.admin_dashboard import AdminDashboardResponse
 from app.schemas.admin_job import AdminJobListResponse, AdminJobResponse
 from app.schemas.admin_user import (
@@ -35,12 +35,15 @@ def list_users_for_admin(
     search: str | None = Query(default=None, max_length=200),
     role: UserRole | None = Query(default=None),
     is_active: bool | None = Query(default=None),
+    account_status: UserAccountStatus | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=100),
     current_user: User = Depends(require_role(UserRole.ADMIN)),
     db: Session = Depends(get_db),
 ):
-    return AdminUserService(db).list_users(role, is_active, search, page, page_size)
+    return AdminUserService(db).list_users(
+        role, is_active, account_status, search, page, page_size
+    )
 
 
 @router.get("/users/{user_id}", response_model=AdminUserDetailResponse, summary="Get a user for admin management")

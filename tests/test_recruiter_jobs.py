@@ -13,14 +13,29 @@ client = TestClient(app)
 BASE = "/api/v1/recruiters/jobs"
 
 
-def _token(role="RECRUITER"):
+def _token(role="RECRUITER", complete_profile=True):
     email = f"task06a_{uuid.uuid4().hex[:12]}@example.com"
     client.post("/api/v1/auth/register", json={
         "email": email, "password": "password123", "full_name": "Task 06A", "role": role,
     })
     mark_email_verified(email)
     response = client.post("/api/v1/auth/login", json={"email": email, "password": "password123"})
-    return response.json()["access_token"]
+    token = response.json()["access_token"]
+    if role == "RECRUITER" and complete_profile:
+        completed = client.patch(
+            "/api/v1/recruiters/me",
+            headers=_headers(token),
+            json={
+                "phone": "0901234567",
+                "company_name": "GJob",
+                "company_description": "Recruitment company",
+                "company_address": "Ho Chi Minh City",
+                "industry": "Technology",
+                "company_size": 50,
+            },
+        )
+        assert completed.status_code == 200, completed.text
+    return token
 
 
 def _headers(token):
@@ -69,6 +84,25 @@ def test_create_forces_pending_and_rejects_server_fields():
     assert created["recruiter_id"]
     response = client.post(BASE, json=_payload(status="APPROVED"), headers=_headers(token))
     assert response.status_code == 422
+
+
+def test_create_requires_completed_company_profile():
+    token = _token(complete_profile=False)
+    response = client.post(BASE, json=_payload(), headers=_headers(token))
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == {
+        "code": "RECRUITER_PROFILE_INCOMPLETE",
+        "message": "Complete the company profile before creating a job.",
+        "missing_fields": [
+            "phone",
+            "company_name",
+            "company_description",
+            "company_address",
+            "industry",
+            "company_size",
+        ],
+    }
 
 
 def test_salary_rules_and_partial_update_are_validated():

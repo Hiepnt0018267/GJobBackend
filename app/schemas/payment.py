@@ -37,6 +37,9 @@ class PaymentOrderResponse(BaseModel):
     status: PaymentOrderStatus
     plan: PaymentPlanSnapshotResponse
     amount: Decimal
+    original_amount: Decimal
+    discount_percent: int
+    discount_amount: Decimal
     currency: str
     payment_code: str
     transfer_content: str
@@ -102,6 +105,9 @@ class AdminPaymentOrderSummaryResponse(BaseModel):
     plan_code: str
     plan_name: str
     amount: Decimal
+    original_amount: Decimal
+    discount_percent: int
+    discount_amount: Decimal
     currency: str
     expires_at: datetime
     paid_at: datetime | None

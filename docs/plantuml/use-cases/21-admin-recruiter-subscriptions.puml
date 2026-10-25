@@ -1,0 +1,30 @@
+@startuml
+title GJob - Quản lý gói của nhà tuyển dụng
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Quản trị viên" as Admin
+
+rectangle "Đăng ký dịch vụ của nhà tuyển dụng" {
+  usecase "Xem danh sách nhà tuyển dụng" as ListRecruiters
+  usecase "Tìm kiếm và lọc nhà tuyển dụng" as SearchRecruiters
+  usecase "Xem gói hiện tại" as ViewSubscription
+  usecase "Cấp gói thủ công" as GrantPlan
+  usecase "Đổi gói" as ChangePlan
+  usecase "Thu hồi gói trả phí" as RevokePlan
+}
+
+Admin --> ListRecruiters
+Admin --> SearchRecruiters
+Admin --> ViewSubscription
+Admin --> GrantPlan
+Admin --> ChangePlan
+Admin --> RevokePlan
+
+SearchRecruiters .> ListRecruiters : <<extend>>
+ViewSubscription .> ListRecruiters : <<extend>>
+GrantPlan .> ViewSubscription : <<extend>>
+ChangePlan .> ViewSubscription : <<extend>>
+RevokePlan .> ViewSubscription : <<extend>>
+@enduml

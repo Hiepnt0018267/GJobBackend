@@ -1,0 +1,40 @@
+@startuml
+title GJob - Quản lý CV ứng viên
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Ứng viên" as Candidate
+
+rectangle "Quản lý CV" {
+  usecase "Xem danh sách mẫu CV" as ListTemplates
+  usecase "Tạo CV từ mẫu" as CreateFromTemplate
+  usecase "Tải CV PDF/DOCX lên" as UploadCV
+  usecase "Xem danh sách CV" as ListCV
+  usecase "Xem chi tiết CV" as ViewCV
+  usecase "Chỉnh sửa CV" as EditCV
+  usecase "Quản lý ảnh CV" as ManagePhoto
+  usecase "Đặt CV mặc định" as SetDefault
+  usecase "Tải CV xuống" as DownloadCV
+  usecase "Xóa CV" as DeleteCV
+}
+
+Candidate --> ListTemplates
+Candidate --> CreateFromTemplate
+Candidate --> UploadCV
+Candidate --> ListCV
+Candidate --> ViewCV
+Candidate --> EditCV
+Candidate --> ManagePhoto
+Candidate --> SetDefault
+Candidate --> DownloadCV
+Candidate --> DeleteCV
+
+CreateFromTemplate .> ListTemplates : <<include>>
+ViewCV .> ListCV : <<extend>>
+EditCV .> ViewCV : <<extend>>
+ManagePhoto .> EditCV : <<extend>>
+SetDefault .> ListCV : <<extend>>
+DownloadCV .> ViewCV : <<extend>>
+DeleteCV .> ListCV : <<extend>>
+@enduml

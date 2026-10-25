@@ -15,8 +15,14 @@ from app.schemas.auth import (
     UserPublic,
     VerifyEmailRequest,
     VerifyEmailResponse,
+    GoogleAuthResponse,
+    GoogleCompleteRegistrationRequest,
+    GoogleCredentialRequest,
+    GooglePasswordLinkRequest,
+    GoogleSessionLinkRequest,
 )
 from app.services.auth_service import AuthService
+from app.services.google_auth_service import GoogleAuthService
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -82,3 +88,23 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
 )
 def me(current_user: User = Depends(get_current_user)):
     return UserPublic.model_validate(current_user)
+
+
+@router.post("/google", response_model=GoogleAuthResponse)
+def google_auth(payload: GoogleCredentialRequest, db: Session = Depends(get_db)):
+    return GoogleAuthService(db).authenticate(payload.credential)
+
+
+@router.post("/google/complete-registration", response_model=LoginResponse)
+def complete_google_registration(payload: GoogleCompleteRegistrationRequest, db: Session = Depends(get_db)):
+    return GoogleAuthService(db).complete_registration(payload.onboarding_token, payload.role, payload.full_name)
+
+
+@router.post("/google/link/password", response_model=LoginResponse)
+def link_google_with_password(payload: GooglePasswordLinkRequest, db: Session = Depends(get_db)):
+    return GoogleAuthService(db).link_with_password(payload.link_token, payload.current_password)
+
+
+@router.post("/google/link/session", response_model=LoginResponse)
+def link_google_with_session(payload: GoogleSessionLinkRequest, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return GoogleAuthService(db).link_with_session(payload.link_token, current_user)

@@ -25,6 +25,7 @@ from app.schemas.subscription import (
     SubscriptionPlanListResponse,
     SubscriptionPlanResponse,
     SubscriptionPlanUpdateRequest,
+    validate_discount_semantics,
     validate_plan_semantics,
 )
 
@@ -102,6 +103,12 @@ class SubscriptionService:
                 currency=values.get("currency", plan.currency),
                 billing_period=values.get("billing_period", plan.billing_period),
                 duration_days=values.get("duration_days", plan.duration_days),
+            )
+            validate_discount_semantics(
+                code=plan.code,
+                discount_percent=values.get("discount_percent", plan.discount_percent),
+                discount_starts_at=values.get("discount_starts_at", plan.discount_starts_at),
+                discount_ends_at=values.get("discount_ends_at", plan.discount_ends_at),
             )
             for field, value in values.items():
                 setattr(plan, field, value)
@@ -282,11 +289,22 @@ class SubscriptionService:
         return self._effective_response(recruiter_id, now)
 
     def list_recruiters(
-        self, *, page: int, page_size: int
+        self,
+        *,
+        search: str | None,
+        is_active: bool | None,
+        plan_code: str | None,
+        page: int,
+        page_size: int,
     ) -> AdminRecruiterSubscriptionListResponse:
         now = datetime.now(timezone.utc)
         rows, total = self.repository.list_recruiters_with_effective_subscription(
-            page=page, page_size=page_size, now=now
+            search=search.strip() if search and search.strip() else None,
+            is_active=is_active,
+            plan_code=plan_code.strip().upper() if plan_code and plan_code.strip() else None,
+            page=page,
+            page_size=page_size,
+            now=now,
         )
         free_plan = self._free_plan()
         items = []

@@ -85,18 +85,25 @@ def test_dashboard_aggregates_all_metrics_and_keeps_complete_zero_safe_shape():
     db = SessionLocal()
     try:
         active_candidates = [
-            User(email=f"task09a_candidate_{uuid.uuid4().hex}@example.com", password_hash="test", full_name="Candidate", role=UserRole.CANDIDATE)
+            User(email=f"task09a_candidate_{uuid.uuid4().hex}@example.com", password_hash="test", full_name="Candidate", role=UserRole.CANDIDATE, email_verified=True)
             for _ in JobApplicationStatus
         ]
         extra_users = [
-            User(email=f"task09a_inactive_candidate_{uuid.uuid4().hex}@example.com", password_hash="test", full_name="Inactive Candidate", role=UserRole.CANDIDATE, is_active=False),
-            User(email=f"task09a_recruiter_{uuid.uuid4().hex}@example.com", password_hash="test", full_name="Recruiter", role=UserRole.RECRUITER),
-            User(email=f"task09a_inactive_recruiter_{uuid.uuid4().hex}@example.com", password_hash="test", full_name="Inactive Recruiter", role=UserRole.RECRUITER, is_active=False),
+            User(email=f"task09a_inactive_candidate_{uuid.uuid4().hex}@example.com", password_hash="test", full_name="Inactive Candidate", role=UserRole.CANDIDATE, is_active=False, email_verified=True),
+            User(email=f"task09a_recruiter_{uuid.uuid4().hex}@example.com", password_hash="test", full_name="Recruiter", role=UserRole.RECRUITER, email_verified=True),
+            User(email=f"task09a_inactive_recruiter_{uuid.uuid4().hex}@example.com", password_hash="test", full_name="Inactive Recruiter", role=UserRole.RECRUITER, is_active=False, email_verified=True),
         ]
+        pending_user = User(
+            email=f"task09a_pending_{uuid.uuid4().hex}@example.com",
+            password_hash="test",
+            full_name="Pending verification",
+            role=UserRole.CANDIDATE,
+            email_verified=False,
+        )
         inactive_template = CVTemplate(id=uuid.uuid4(), name=f"__task09a__ inactive {uuid.uuid4().hex}", layout_key=CVTemplateLayoutKey.MINIMAL, is_active=False, sort_order=999)
         active_template = CVTemplate(id=uuid.uuid4(), name=f"__task09a__ active {uuid.uuid4().hex}", layout_key=CVTemplateLayoutKey.CLASSIC, is_active=True, sort_order=999)
         jobs = [Job(title=f"__task09a__ {job_status.value} {uuid.uuid4().hex}", description="Aggregate test", company_name="GJob", status=job_status) for job_status in JobStatus]
-        db.add_all([*active_candidates, *extra_users, inactive_template, active_template, *jobs])
+        db.add_all([*active_candidates, *extra_users, pending_user, inactive_template, active_template, *jobs])
         db.flush()
         cvs = [CV(candidate_id=candidate.id, template_id=active_template.id, title="Dashboard CV") for candidate in active_candidates]
         approved_job = next(job for job in jobs if job.status == JobStatus.APPROVED)

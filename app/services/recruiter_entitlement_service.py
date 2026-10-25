@@ -20,6 +20,7 @@ FEATURE_LABELS: dict[RecruiterFeature, str] = {
 PLAN_FEATURES: dict[str, frozenset[RecruiterFeature]] = {
     "FREE": frozenset(),
     "PRO_MONTHLY": frozenset(RecruiterFeature),
+    "PRO_YEARLY": frozenset(RecruiterFeature),
 }
 
 

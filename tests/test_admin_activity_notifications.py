@@ -12,6 +12,7 @@ from app.main import app
 from app.models.admin_audit_log import AdminAuditLog
 from app.models.job import Job, JobStatus, SalaryType
 from app.models.notification import Notification, NotificationTargetType, NotificationType
+from app.models.recruiter_profile import RecruiterProfile
 from app.models.user import User, UserRole
 from app.repositories.notification_repository import NotificationRepository
 from app.repositories.user_repository import UserRepository
@@ -84,8 +85,19 @@ def _create_user(
             full_name=f"Task 16B.1 {label}",
             role=role,
             is_active=is_active,
+            phone="0901234567" if role is UserRole.RECRUITER else None,
         )
         db.add(user)
+        db.flush()
+        if role is UserRole.RECRUITER:
+            db.add(RecruiterProfile(
+                user_id=user.id,
+                company_name="Task 16B.1 Labs",
+                company_description="Synthetic recruiter profile",
+                company_address="Ho Chi Minh City",
+                industry="Technology",
+                company_size=50,
+            ))
         db.commit()
         db.refresh(user)
         db.expunge(user)
@@ -123,6 +135,7 @@ def test_new_types_and_centralized_copy_contract():
     assert NotificationType.CANDIDATE_REGISTERED.value == "CANDIDATE_REGISTERED"
     assert NotificationType.RECRUITER_REGISTERED.value == "RECRUITER_REGISTERED"
     assert NotificationType.JOB_PENDING_REVIEW.value == "JOB_PENDING_REVIEW"
+    assert NotificationTargetType.USER.value == "USER"
 
     candidate = build_registration_notification(NotificationType.CANDIDATE_REGISTERED)
     recruiter = build_registration_notification(NotificationType.RECRUITER_REGISTERED)
@@ -165,7 +178,32 @@ def test_active_admin_query_excludes_inactive_admins_and_non_admins():
     assert candidate.id not in recipient_ids
 
 
-def test_candidate_and_recruiter_registration_broadcast_only_to_active_admins():
+def test_notification_feed_hides_legacy_registration_for_unverified_user():
+    admin = _create_user(UserRole.ADMIN, "legacy_admin")
+    pending_candidate = _create_user(UserRole.CANDIDATE, "legacy_pending")
+    db = SessionLocal()
+    try:
+        db.add(Notification(
+            user_id=admin.id,
+            type=NotificationType.CANDIDATE_REGISTERED,
+            title="Legacy registration",
+            message="Created before verification",
+            target_type=NotificationTargetType.USER,
+            target_id=pending_candidate.id,
+        ))
+        db.commit()
+        repository = NotificationRepository(db)
+        rows, total = repository.list_by_user(
+            admin.id, page=1, page_size=10, unread_only=False
+        )
+        assert rows == []
+        assert total == 0
+        assert repository.count_unread(admin.id) == 0
+    finally:
+        db.close()
+
+
+def test_verified_candidate_and_recruiter_broadcast_only_to_active_admins(monkeypatch):
     admin_a = _create_user(UserRole.ADMIN, "admin_a")
     admin_b = _create_user(UserRole.ADMIN, "admin_b")
     inactive_admin = _create_user(UserRole.ADMIN, "inactive", is_active=False)
@@ -173,6 +211,14 @@ def test_candidate_and_recruiter_registration_broadcast_only_to_active_admins():
 
     candidate_email = f"{EMAIL_PREFIX}candidate_{uuid.uuid4().hex}@example.com"
     recruiter_email = f"{EMAIL_PREFIX}recruiter_{uuid.uuid4().hex}@example.com"
+    candidate_token = f"candidate-{uuid.uuid4().hex}"
+    recruiter_token = f"recruiter-{uuid.uuid4().hex}"
+    raw_tokens = iter((candidate_token, recruiter_token))
+    monkeypatch.setattr(
+        AuthService,
+        "_new_raw_token",
+        staticmethod(lambda: next(raw_tokens)),
+    )
     candidate_response = client.post(
         "/api/v1/auth/register",
         json={
@@ -197,6 +243,17 @@ def test_candidate_and_recruiter_registration_broadcast_only_to_active_admins():
     candidate_id = uuid.UUID(candidate_response.json()["user"]["id"])
     recruiter_id = uuid.UUID(recruiter_response.json()["user"]["id"])
     for admin in (admin_a, admin_b):
+        assert _notifications(admin.id, NotificationType.CANDIDATE_REGISTERED) == []
+        assert _notifications(admin.id, NotificationType.RECRUITER_REGISTERED) == []
+
+    assert client.post(
+        "/api/v1/auth/verify-email", json={"token": candidate_token}
+    ).status_code == 200
+    assert client.post(
+        "/api/v1/auth/verify-email", json={"token": recruiter_token}
+    ).status_code == 200
+
+    for admin in (admin_a, admin_b):
         candidate_rows = _notifications(
             admin.id, NotificationType.CANDIDATE_REGISTERED
         )
@@ -205,10 +262,10 @@ def test_candidate_and_recruiter_registration_broadcast_only_to_active_admins():
         )
         assert len(candidate_rows) == 1
         assert len(recruiter_rows) == 1
-        assert candidate_rows[0].target_type is None
-        assert candidate_rows[0].target_id is None
-        assert recruiter_rows[0].target_type is None
-        assert recruiter_rows[0].target_id is None
+        assert candidate_rows[0].target_type == NotificationTargetType.USER.value
+        assert candidate_rows[0].target_id == candidate_id
+        assert recruiter_rows[0].target_type == NotificationTargetType.USER.value
+        assert recruiter_rows[0].target_id == recruiter_id
         rendered = " ".join(
             f"{row.title} {row.message}" for row in candidate_rows + recruiter_rows
         )
@@ -347,31 +404,48 @@ def _fail_second_notification(monkeypatch):
     monkeypatch.setattr(NotificationRepository, "create", fail_second)
 
 
-def test_registration_broadcast_failure_rolls_back_user_and_all_notifications(
+def test_verification_broadcast_failure_rolls_back_verification_and_notifications(
     monkeypatch,
 ):
     admin_a = _create_user(UserRole.ADMIN, "admin_a")
     admin_b = _create_user(UserRole.ADMIN, "admin_b")
     email = f"{EMAIL_PREFIX}rollback_{uuid.uuid4().hex}@example.com"
+    raw_token = f"rollback-{uuid.uuid4().hex}"
+    monkeypatch.setattr(
+        AuthService,
+        "_new_raw_token",
+        staticmethod(lambda: raw_token),
+    )
+    db = SessionLocal()
+    try:
+        user = AuthService(db).register(
+            RegisterRequest(
+                email=email,
+                password="password123",
+                full_name="Rollback Candidate",
+                role=UserRole.CANDIDATE,
+            )
+        )
+        user_id = user.id
+    finally:
+        db.close()
+
     _fail_second_notification(monkeypatch)
 
     db = SessionLocal()
     try:
         with pytest.raises(RuntimeError, match="second admin"):
-            AuthService(db).register(
-                RegisterRequest(
-                    email=email,
-                    password="password123",
-                    full_name="Rollback Candidate",
-                    role=UserRole.CANDIDATE,
-                )
-            )
+            AuthService(db).verify_email(raw_token)
     finally:
         db.close()
 
     db = SessionLocal()
     try:
-        assert db.scalar(select(User).where(User.email == email)) is None
+        pending_user = db.scalar(select(User).where(User.email == email))
+        assert pending_user is not None
+        assert pending_user.id == user_id
+        assert pending_user.email_verified is False
+        assert pending_user.email_verified_at is None
     finally:
         db.close()
     assert _notifications(admin_a.id, NotificationType.CANDIDATE_REGISTERED) == []

@@ -1,10 +1,11 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import func, select, update
+from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from app.models.notification import Notification
+from app.models.notification import Notification, NotificationTargetType, NotificationType
+from app.models.user import User
 
 
 class NotificationRepository:
@@ -16,6 +17,25 @@ class NotificationRepository:
         self.db.flush()
         return notification
 
+    @staticmethod
+    def _visible_to_recipient():
+        registration_types = (
+            NotificationType.CANDIDATE_REGISTERED,
+            NotificationType.RECRUITER_REGISTERED,
+        )
+        targets_unverified_user = exists(
+            select(User.id).where(
+                User.id == Notification.target_id,
+                User.email_verified.is_(False),
+            )
+        )
+        return or_(
+            Notification.type.not_in(registration_types),
+            Notification.target_type.is_(None),
+            Notification.target_type != NotificationTargetType.USER,
+            ~targets_unverified_user,
+        )
+
     def list_by_user(
         self,
         user_id: uuid.UUID,
@@ -24,7 +44,10 @@ class NotificationRepository:
         page_size: int,
         unread_only: bool,
     ) -> tuple[list[Notification], int]:
-        filters = [Notification.user_id == user_id]
+        filters = [
+            Notification.user_id == user_id,
+            self._visible_to_recipient(),
+        ]
         if unread_only:
             filters.append(Notification.read_at.is_(None))
 
@@ -57,6 +80,7 @@ class NotificationRepository:
             select(func.count(Notification.id)).where(
                 Notification.user_id == user_id,
                 Notification.read_at.is_(None),
+                self._visible_to_recipient(),
             )
         ) or 0
 
@@ -83,6 +107,7 @@ class NotificationRepository:
             .where(
                 Notification.user_id == user_id,
                 Notification.read_at.is_(None),
+                self._visible_to_recipient(),
             )
             .values(read_at=read_at)
         )

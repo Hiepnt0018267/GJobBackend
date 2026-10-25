@@ -30,6 +30,7 @@ from app.schemas.payment import (
     SePayWebhookPayload,
 )
 from app.services.subscription_service import PaymentPlanConflictError, SubscriptionService
+from app.services.subscription_pricing import calculate_plan_pricing
 
 
 @dataclass(frozen=True)
@@ -69,7 +70,7 @@ class PaymentService:
             if (
                 plan.price <= Decimal("0")
                 or plan.currency != "VND"
-                or plan.billing_period != BillingPeriod.MONTHLY
+                or plan.billing_period not in {BillingPeriod.MONTHLY, BillingPeriod.YEARLY}
                 or plan.duration_days is None
                 or plan.duration_days <= 0
             ):
@@ -78,6 +79,7 @@ class PaymentService:
                     detail="This plan is not purchasable through the payment flow.",
                 )
 
+            pricing = calculate_plan_pricing(plan, at=now)
             for subscription in self.repository.active_subscriptions_for_update(recruiter.id):
                 if subscription.expires_at is not None and subscription.expires_at <= now:
                     subscription.status = SubscriptionStatus.EXPIRED
@@ -99,6 +101,14 @@ class PaymentService:
                 if existing.expires_at <= now:
                     existing.status = PaymentOrderStatus.EXPIRED
                     existing.updated_at = now
+                elif (
+                    existing.amount != pricing.final_price
+                    or existing.original_amount != pricing.original_price
+                    or existing.discount_percent_snapshot != pricing.discount_percent
+                    or existing.discount_amount != pricing.discount_amount
+                ):
+                    existing.status = PaymentOrderStatus.CANCELLED
+                    existing.updated_at = now
                 elif reusable is None:
                     reusable = existing
             if reusable is not None:
@@ -112,7 +122,10 @@ class PaymentService:
                 plan_id=plan.id,
                 plan_code_snapshot=plan.code,
                 plan_name_snapshot=plan.name,
-                amount=plan.price,
+                amount=pricing.final_price,
+                original_amount=pricing.original_price,
+                discount_percent_snapshot=pricing.discount_percent,
+                discount_amount=pricing.discount_amount,
                 currency=plan.currency,
                 billing_period_snapshot=(
                     plan.billing_period.value
@@ -343,6 +356,9 @@ class PaymentService:
                 duration_days=order.duration_days_snapshot,
             ),
             amount=order.amount,
+            original_amount=order.original_amount,
+            discount_percent=order.discount_percent_snapshot,
+            discount_amount=order.discount_amount,
             currency=order.currency,
             payment_code=order.payment_code,
             transfer_content=order.payment_code,

@@ -69,12 +69,21 @@ def update_subscription_plan(
 
 @router.get("/admin/recruiters", response_model=AdminRecruiterSubscriptionListResponse)
 def list_recruiters_for_subscription_management(
+    search: str | None = Query(default=None, max_length=255),
+    is_active: bool | None = Query(default=None),
+    plan_code: str | None = Query(default=None, max_length=64),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     current_user: User = Depends(require_role(UserRole.ADMIN)),
     db: Session = Depends(get_db),
 ):
-    return SubscriptionService(db).list_recruiters(page=page, page_size=page_size)
+    return SubscriptionService(db).list_recruiters(
+        search=search,
+        is_active=is_active,
+        plan_code=plan_code,
+        page=page,
+        page_size=page_size,
+    )
 
 
 @router.get(

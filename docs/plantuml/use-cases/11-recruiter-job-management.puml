@@ -1,0 +1,42 @@
+@startuml
+title GJob - Quản lý tin tuyển dụng
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Nhà tuyển dụng" as Recruiter
+
+rectangle "Tin tuyển dụng" {
+  usecase "Xem danh sách tin" as ListJobs
+  usecase "Tìm kiếm, lọc và sắp xếp tin" as FilterJobs
+  usecase "Xem chi tiết tin" as ViewJob
+  usecase "Tạo tin tuyển dụng" as CreateJob
+  usecase "Chỉnh sửa tin tuyển dụng" as EditJob
+  usecase "Gửi tin chờ kiểm duyệt" as SubmitModeration
+  usecase "Theo dõi kết quả kiểm duyệt" as ModerationResult
+  usecase "Đóng tin tuyển dụng" as CloseJob
+  usecase "Xóa tin tuyển dụng" as DeleteJob
+}
+
+Recruiter --> ListJobs
+Recruiter --> FilterJobs
+Recruiter --> ViewJob
+Recruiter --> CreateJob
+Recruiter --> EditJob
+Recruiter --> SubmitModeration
+Recruiter --> ModerationResult
+Recruiter --> CloseJob
+Recruiter --> DeleteJob
+
+FilterJobs .> ListJobs : <<extend>>
+ViewJob .> ListJobs : <<extend>>
+SubmitModeration .> CreateJob : <<extend>>
+SubmitModeration .> EditJob : <<extend>>
+CloseJob .> ViewJob : <<extend>>
+DeleteJob .> ViewJob : <<extend>>
+
+note right of CreateJob
+  Điều kiện: hồ sơ công ty
+  phải được hoàn thiện.
+end note
+@enduml

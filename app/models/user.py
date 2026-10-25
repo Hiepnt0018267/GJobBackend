@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import Boolean, DateTime, Enum, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Enum, Index, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -16,6 +16,12 @@ class UserRole(str, enum.Enum):
     ADMIN = "ADMIN"
 
 
+class UserAccountStatus(str, enum.Enum):
+    PENDING = "PENDING"
+    ACTIVE = "ACTIVE"
+    INACTIVE = "INACTIVE"
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -23,7 +29,7 @@ class User(Base):
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True
     )
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
-    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    password_hash: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     full_name: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[UserRole] = mapped_column(
         Enum(UserRole, name="userrole"), nullable=False, default=UserRole.CANDIDATE
@@ -39,6 +45,9 @@ class User(Base):
     bio: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     recruiter_profile: Mapped[Optional["RecruiterProfile"]] = relationship(
         back_populates="user", uselist=False, cascade="all, delete-orphan"
+    )
+    identities: Mapped[list["UserIdentity"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
     )
     cvs: Mapped[list["CV"]] = relationship(
         back_populates="candidate", cascade="all, delete-orphan"
@@ -56,3 +65,16 @@ class User(Base):
 
     def __repr__(self) -> str:
         return f"<User id={self.id} email={self.email} role={self.role}>"
+
+    @property
+    def has_local_password(self) -> bool:
+        return self.password_hash is not None
+
+    @property
+    def account_status(self) -> UserAccountStatus:
+        if self.role is not UserRole.ADMIN and not self.email_verified:
+            return UserAccountStatus.PENDING
+        return UserAccountStatus.ACTIVE if self.is_active else UserAccountStatus.INACTIVE
+
+
+Index("uq_users_normalized_email", func.lower(User.email), unique=True)

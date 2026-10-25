@@ -1,0 +1,33 @@
+@startuml
+title GJob - Quản lý người dùng
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Quản trị viên" as Admin
+
+rectangle "Quản lý người dùng" {
+  usecase "Xem danh sách người dùng" as ListUsers
+  usecase "Tìm kiếm và lọc người dùng" as SearchUsers
+  usecase "Xem tài khoản chờ xác minh" as PendingVerification
+  usecase "Xem chi tiết tài khoản" as ViewUser
+  usecase "Xem hoạt động theo vai trò" as UserOverview
+  usecase "Kích hoạt tài khoản" as ActivateUser
+  usecase "Vô hiệu hóa tài khoản" as DeactivateUser
+}
+
+Admin --> ListUsers
+Admin --> SearchUsers
+Admin --> PendingVerification
+Admin --> ViewUser
+Admin --> UserOverview
+Admin --> ActivateUser
+Admin --> DeactivateUser
+
+SearchUsers .> ListUsers : <<extend>>
+PendingVerification .> ListUsers : <<extend>>
+ViewUser .> ListUsers : <<extend>>
+ViewUser .> UserOverview : <<include>>
+ActivateUser .> ViewUser : <<extend>>
+DeactivateUser .> ViewUser : <<extend>>
+@enduml

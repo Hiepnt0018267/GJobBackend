@@ -173,6 +173,7 @@ class NotificationEventService:
     def create_registration_admin_notifications(
         self,
         notification_type: NotificationType,
+        registered_user_id: uuid.UUID,
     ) -> int:
         copy = build_registration_notification(notification_type)
         return self.notification_service.create_notifications_for_existing_recipients(
@@ -180,6 +181,8 @@ class NotificationEventService:
             notification_type,
             copy.title,
             copy.message,
+            NotificationTargetType.USER,
+            registered_user_id,
         )
 
     def create_job_pending_review_admin_notifications(

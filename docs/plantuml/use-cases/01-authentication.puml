@@ -1,0 +1,43 @@
+@startuml
+title GJob - Xác thực và đăng ký
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Khách" as Guest
+actor "Google Identity" as Google
+actor "Dịch vụ Email" as Email
+
+rectangle "Xác thực GJob" {
+  usecase "Đăng ký tài khoản" as Register
+  usecase "Chọn vai trò" as SelectRole
+  usecase "Xác minh email" as VerifyEmail
+  usecase "Gửi lại email xác minh" as ResendVerification
+  usecase "Đăng nhập bằng email\nvà mật khẩu" as PasswordLogin
+  usecase "Đăng nhập bằng Google" as GoogleLogin
+  usecase "Hoàn tất hồ sơ đăng ký Google" as CompleteGoogleProfile
+  usecase "Liên kết Google với\ntài khoản hiện có" as LinkGoogle
+  usecase "Yêu cầu đặt lại mật khẩu" as RequestReset
+  usecase "Đặt lại mật khẩu" as ResetPassword
+}
+
+Guest --> Register
+Guest --> VerifyEmail
+Guest --> ResendVerification
+Guest --> PasswordLogin
+Guest --> GoogleLogin
+Guest --> LinkGoogle
+Guest --> RequestReset
+Guest --> ResetPassword
+
+Register .> SelectRole : <<include>>
+CompleteGoogleProfile .> GoogleLogin : <<extend>>
+CompleteGoogleProfile .> SelectRole : <<include>>
+LinkGoogle .> GoogleLogin : <<extend>>
+
+Google --> GoogleLogin
+Google --> LinkGoogle
+Email --> VerifyEmail
+Email --> ResendVerification
+Email --> RequestReset
+@enduml

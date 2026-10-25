@@ -1,0 +1,29 @@
+@startuml
+title GJob - Chọn và quản lý gói dịch vụ
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Nhà tuyển dụng" as Recruiter
+
+rectangle "Gói dịch vụ" {
+  usecase "Xem gói đang sử dụng" as CurrentPlan
+  usecase "Xem quyền lợi hiện có" as Entitlements
+  usecase "Xem danh mục gói" as Catalog
+  usecase "Chuyển lựa chọn tháng/năm" as BillingPeriod
+  usecase "Xem chi tiết giá và khuyến mãi" as Pricing
+  usecase "Chọn gói để đăng ký hoặc gia hạn" as SelectPlan
+}
+
+Recruiter --> CurrentPlan
+Recruiter --> Entitlements
+Recruiter --> Catalog
+Recruiter --> BillingPeriod
+Recruiter --> Pricing
+Recruiter --> SelectPlan
+
+CurrentPlan .> Entitlements : <<include>>
+BillingPeriod .> Catalog : <<extend>>
+Pricing .> Catalog : <<extend>>
+SelectPlan .> Catalog : <<extend>>
+@enduml

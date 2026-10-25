@@ -1,0 +1,40 @@
+@startuml
+title GJob - Quản lý doanh thu và giao dịch
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Quản trị viên" as Admin
+
+rectangle "Doanh thu" {
+  usecase "Xem tổng quan doanh thu" as Revenue
+  usecase "Lọc doanh thu theo gói,\nnhà tuyển dụng và thời gian" as FilterRevenue
+}
+
+rectangle "Đơn thanh toán" {
+  usecase "Xem danh sách đơn thanh toán" as ListOrders
+  usecase "Tìm kiếm và lọc đơn" as FilterOrders
+  usecase "Xem chi tiết đơn" as ViewOrder
+}
+
+rectangle "Giao dịch ngân hàng" {
+  usecase "Xem lịch sử giao dịch" as ListTransactions
+  usecase "Tìm kiếm và lọc giao dịch" as FilterTransactions
+  usecase "Xem chi tiết và kết quả đối soát" as ViewTransaction
+}
+
+Admin --> Revenue
+Admin --> FilterRevenue
+Admin --> ListOrders
+Admin --> FilterOrders
+Admin --> ViewOrder
+Admin --> ListTransactions
+Admin --> FilterTransactions
+Admin --> ViewTransaction
+
+FilterRevenue .> Revenue : <<extend>>
+FilterOrders .> ListOrders : <<extend>>
+ViewOrder .> ListOrders : <<extend>>
+FilterTransactions .> ListTransactions : <<extend>>
+ViewTransaction .> ListTransactions : <<extend>>
+@enduml
