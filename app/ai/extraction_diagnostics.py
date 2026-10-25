@@ -56,6 +56,7 @@ class ExtractionDiagnostics:
         self.calls = []
         self.validation = {}
         self.date_resolution = {'status': 'not_run', 'items': []}
+        self._contact_field_drops = {}
         self.active_stage = None
         self.last_stage = None
         self.terminal_stage = None
@@ -94,10 +95,16 @@ class ExtractionDiagnostics:
         if self.terminal_stage == name:
             self.terminal_stage = None
 
+    def record_contact_field_drop(self, field, code):
+        """Record only a stable path/code pair; never retain the discarded value."""
+        self._contact_field_drops[(field, code)] = {'field': field, 'code': code}
+
     def snapshot(self):
         return {'timings': dict(self.timings), 'calls': list(self.calls),
                 'validation': dict(self.validation), 'correction': self.correction,
                 'date_resolution': dict(self.date_resolution),
+                'contact_fields_dropped': len(self._contact_field_drops),
+                'contact_field_drops': [dict(item) for item in self._contact_field_drops.values()],
                 'repair': dict(self.repair),
                 'terminal_stage': self.terminal_stage}
 

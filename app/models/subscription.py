@@ -13,6 +13,7 @@ from app.core.database import Base
 class BillingPeriod(str, enum.Enum):
     NONE = "NONE"
     MONTHLY = "MONTHLY"
+    YEARLY = "YEARLY"
 
 
 class SubscriptionStatus(str, enum.Enum):
@@ -31,6 +32,14 @@ class SubscriptionPlan(Base):
     __table_args__ = (
         CheckConstraint("price >= 0", name="ck_subscription_plans_price_nonnegative"),
         CheckConstraint(
+            "discount_percent IS NULL OR (discount_percent >= 1 AND discount_percent <= 99)",
+            name="ck_subscription_plans_discount_percent",
+        ),
+        CheckConstraint(
+            "discount_ends_at IS NULL OR discount_starts_at IS NULL OR discount_ends_at > discount_starts_at",
+            name="ck_subscription_plans_discount_interval",
+        ),
+        CheckConstraint(
             "duration_days IS NULL OR duration_days > 0",
             name="ck_subscription_plans_duration_positive",
         ),
@@ -44,12 +53,12 @@ class SubscriptionPlan(Base):
             name="ck_subscription_plans_name_not_blank",
         ),
         CheckConstraint(
-            "billing_period IN ('NONE', 'MONTHLY')",
+            "billing_period IN ('NONE', 'MONTHLY', 'YEARLY')",
             name="ck_subscription_plans_billing_period",
         ),
         CheckConstraint(
             "(code = 'FREE' AND price = 0 AND billing_period = 'NONE' AND duration_days IS NULL) "
-            "OR (code <> 'FREE' AND price > 0 AND billing_period = 'MONTHLY' AND duration_days > 0)",
+            "OR (code <> 'FREE' AND price > 0 AND billing_period IN ('MONTHLY', 'YEARLY') AND duration_days > 0)",
             name="ck_subscription_plans_semantics",
         ),
     )
@@ -59,6 +68,9 @@ class SubscriptionPlan(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     price: Mapped[Decimal] = mapped_column(Numeric(18, 0), nullable=False)
+    discount_percent: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    discount_starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    discount_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="VND")
     billing_period: Mapped[BillingPeriod] = mapped_column(String(16), nullable=False)
     duration_days: Mapped[int | None] = mapped_column(Integer, nullable=True)

@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.user import User, UserRole
+from app.core.email import normalize_email
 
 
 class UserRepository:
@@ -15,7 +16,7 @@ class UserRepository:
         return self.db.query(User).filter(User.id == user_id).first()
 
     def get_by_email(self, email: str) -> Optional[User]:
-        return self.db.query(User).filter(User.email == email).first()
+        return self.db.query(User).filter(User.email == normalize_email(email)).first()
 
     def create(self, user: User) -> User:
         self.db.add(user)
@@ -42,7 +43,7 @@ class UserRepository:
         )
 
     def email_exists(self, email: str) -> bool:
-        return self.db.query(User.id).filter(User.email == email).first() is not None
+        return self.db.query(User.id).filter(User.email == normalize_email(email)).first() is not None
 
     def update(self, user: User, fields: dict) -> User:
         """Apply a dict of field→value to the user row and persist."""

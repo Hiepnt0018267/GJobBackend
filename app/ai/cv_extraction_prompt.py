@@ -32,6 +32,12 @@ Extraction rules:
   Never swap start/end to satisfy chronology; retain source ordering. Mixed
   precision intervals may overlap and are valid unless ordering is impossible.
 - Preserve the source language and wording; only normalize insignificant whitespace.
+- For optional contact and URL fields, return only values explicitly present in
+  the document. URLs must be absolute http:// or https:// URLs; otherwise omit
+  them. Never return usernames, handles, placeholders such as "N/A", guessed
+  URLs, or URLs containing credentials. Return a syntactically valid email or
+  omit it. Return a phone number as written only when it is clearly present.
+  Never invent contact information and never infer or return an avatar URL.
 - Do not infer skills from a job title or prose that does not explicitly name them.
 - Do not turn work experience into a project unless the document identifies a project.
 - Set proficiency or skill level only when explicitly stated and compatible with the schema.

@@ -1,0 +1,35 @@
+@startuml
+title GJob - Giám sát dữ liệu tuyển dụng
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Quản trị viên" as Admin
+
+rectangle "Giám sát đơn ứng tuyển" {
+  usecase "Xem danh sách đơn ứng tuyển" as ListApplications
+  usecase "Tra cứu đơn ứng tuyển" as SearchApplications
+  usecase "Xem chi tiết đơn ứng tuyển" as ViewApplication
+}
+
+rectangle "Giám sát CV" {
+  usecase "Xem danh sách CV" as ListCV
+  usecase "Tra cứu CV" as SearchCV
+  usecase "Xem chi tiết CV" as ViewCV
+  usecase "Xem ảnh CV" as ViewPhoto
+}
+
+Admin --> ListApplications
+Admin --> SearchApplications
+Admin --> ViewApplication
+Admin --> ListCV
+Admin --> SearchCV
+Admin --> ViewCV
+Admin --> ViewPhoto
+
+SearchApplications .> ListApplications : <<extend>>
+ViewApplication .> ListApplications : <<extend>>
+SearchCV .> ListCV : <<extend>>
+ViewCV .> ListCV : <<extend>>
+ViewPhoto .> ViewCV : <<extend>>
+@enduml

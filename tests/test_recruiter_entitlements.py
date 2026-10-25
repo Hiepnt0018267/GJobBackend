@@ -111,6 +111,7 @@ def test_current_subscription_and_catalog_expose_authoritative_features() -> Non
     assert all(not feature["included"] for feature in by_code["FREE"]["features"])
     assert all(feature["label"] for feature in by_code["PRO_MONTHLY"]["features"])
     assert all(feature["included"] for feature in by_code["PRO_MONTHLY"]["features"])
+    assert all(RecruiterEntitlementService.for_plan_code("PRO_YEARLY").values())
 
     _grant(recruiter.id, "PRO_MONTHLY")
     paid = client.get("/api/v1/recruiter/subscription", headers=_headers(token))

@@ -35,11 +35,21 @@ class PaymentOrder(Base):
     __tablename__ = "payment_orders"
     __table_args__ = (
         CheckConstraint("amount > 0", name="ck_payment_orders_amount_positive"),
+        CheckConstraint("original_amount > 0", name="ck_payment_orders_original_amount_positive"),
+        CheckConstraint("discount_amount >= 0", name="ck_payment_orders_discount_amount_nonnegative"),
+        CheckConstraint(
+            "discount_percent_snapshot >= 0 AND discount_percent_snapshot <= 99",
+            name="ck_payment_orders_discount_percent",
+        ),
+        CheckConstraint(
+            "amount = original_amount - discount_amount",
+            name="ck_payment_orders_discount_arithmetic",
+        ),
         CheckConstraint("currency = 'VND'", name="ck_payment_orders_currency_vnd"),
         CheckConstraint("duration_days_snapshot > 0", name="ck_payment_orders_duration_positive"),
         CheckConstraint(
-            "billing_period_snapshot = 'MONTHLY'",
-            name="ck_payment_orders_billing_period_monthly",
+            "billing_period_snapshot IN ('MONTHLY', 'YEARLY')",
+            name="ck_payment_orders_billing_period_paid",
         ),
         CheckConstraint(
             "status IN ('PENDING', 'PAID', 'EXPIRED', 'CANCELLED')",
@@ -64,6 +74,9 @@ class PaymentOrder(Base):
     plan_code_snapshot: Mapped[str] = mapped_column(String(64), nullable=False)
     plan_name_snapshot: Mapped[str] = mapped_column(String(255), nullable=False)
     amount: Mapped[Decimal] = mapped_column(Numeric(18, 0), nullable=False)
+    original_amount: Mapped[Decimal] = mapped_column(Numeric(18, 0), nullable=False)
+    discount_percent_snapshot: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    discount_amount: Mapped[Decimal] = mapped_column(Numeric(18, 0), nullable=False, default=0)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     billing_period_snapshot: Mapped[str] = mapped_column(String(16), nullable=False)
     duration_days_snapshot: Mapped[int] = mapped_column(Integer, nullable=False)

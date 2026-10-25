@@ -1,0 +1,38 @@
+@startuml
+title GJob - Quản lý mẫu CV
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Quản trị viên" as Admin
+
+rectangle "Mẫu CV" {
+  usecase "Xem danh sách mẫu CV" as ListTemplates
+  usecase "Tìm kiếm và lọc mẫu" as FilterTemplates
+  usecase "Xem chi tiết mẫu" as ViewTemplate
+  usecase "Tạo mẫu CV" as CreateTemplate
+  usecase "Chỉnh sửa mẫu CV" as EditTemplate
+  usecase "Quản lý ảnh đại diện mẫu" as ManageThumbnail
+  usecase "Thay đổi trạng thái hoạt động" as ChangeStatus
+  usecase "Thay đổi trạng thái nổi bật" as ChangeFeatured
+  usecase "Xóa mẫu chưa được sử dụng" as DeleteTemplate
+}
+
+Admin --> ListTemplates
+Admin --> FilterTemplates
+Admin --> ViewTemplate
+Admin --> CreateTemplate
+Admin --> EditTemplate
+Admin --> ManageThumbnail
+Admin --> ChangeStatus
+Admin --> ChangeFeatured
+Admin --> DeleteTemplate
+
+FilterTemplates .> ListTemplates : <<extend>>
+ViewTemplate .> ListTemplates : <<extend>>
+EditTemplate .> ViewTemplate : <<extend>>
+ManageThumbnail .> EditTemplate : <<extend>>
+ChangeStatus .> EditTemplate : <<extend>>
+ChangeFeatured .> EditTemplate : <<extend>>
+DeleteTemplate .> ViewTemplate : <<extend>>
+@enduml

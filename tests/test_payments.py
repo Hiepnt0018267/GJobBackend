@@ -160,6 +160,9 @@ def _cleanup() -> None:
             {
                 SubscriptionPlan.name: "PRO thang",
                 SubscriptionPlan.price: Decimal("99000"),
+                SubscriptionPlan.discount_percent: None,
+                SubscriptionPlan.discount_starts_at: None,
+                SubscriptionPlan.discount_ends_at: None,
                 SubscriptionPlan.currency: "VND",
                 SubscriptionPlan.billing_period: BillingPeriod.MONTHLY,
                 SubscriptionPlan.duration_days: 30,
@@ -227,6 +230,101 @@ def test_create_order_is_server_authoritative_reuses_pending_and_enforces_owners
         f"{PAYMENT_ORDERS}/{order['id']}", headers=_headers(candidate_token)
     ).status_code == 403
     assert recruiter.id != other.id
+
+
+def test_yearly_plan_can_be_purchased_and_activates_a_year_subscription() -> None:
+    recruiter, token = _create_user()
+    db = SessionLocal()
+    try:
+        plan = SubscriptionPlan(
+            code="PAYTEST_YEARLY",
+            name="PRO năm",
+            price=Decimal("1188000"),
+            currency="VND",
+            billing_period=BillingPeriod.YEARLY,
+            duration_days=365,
+            is_active=True,
+        )
+        db.add(plan)
+        db.commit()
+        db.refresh(plan)
+        plan_id = plan.id
+    finally:
+        db.close()
+
+    order = _create_order(token, plan_id)
+    assert order["amount"] == "1188000"
+    assert order["plan"]["billing_period"] == "YEARLY"
+    assert order["plan"]["duration_days"] == 365
+    assert _webhook(
+        _payload(
+            "PAYTEST-YEARLY",
+            code=order["payment_code"],
+            amount="1188000",
+        )
+    ).status_code == 200
+
+    db = SessionLocal()
+    try:
+        subscription = db.scalar(
+            select(RecruiterSubscription).where(
+                RecruiterSubscription.recruiter_id == recruiter.id,
+                RecruiterSubscription.status == SubscriptionStatus.ACTIVE,
+            )
+        )
+        assert subscription is not None and subscription.expires_at is not None
+        assert subscription.expires_at - subscription.starts_at == timedelta(days=365)
+    finally:
+        db.close()
+
+
+def test_discount_is_server_calculated_snapshotted_and_invalidates_old_pending_order() -> None:
+    recruiter, token = _create_user()
+    plan = _plan()
+    db = SessionLocal()
+    try:
+        db.query(SubscriptionPlan).filter(SubscriptionPlan.id == plan.id).update(
+            {
+                SubscriptionPlan.discount_percent: 20,
+                SubscriptionPlan.discount_starts_at: datetime.now(timezone.utc) - timedelta(minutes=1),
+                SubscriptionPlan.discount_ends_at: datetime.now(timezone.utc) + timedelta(days=1),
+            },
+            synchronize_session=False,
+        )
+        db.commit()
+    finally:
+        db.close()
+
+    first = _create_order(token, plan.id)
+    assert first["original_amount"] == "99000"
+    assert first["discount_percent"] == 20
+    assert first["discount_amount"] == "19800"
+    assert first["amount"] == "79200"
+    assert "amount=79200" in first["qr"]["image_url"]
+
+    db = SessionLocal()
+    try:
+        db.query(SubscriptionPlan).filter(SubscriptionPlan.id == plan.id).update(
+            {SubscriptionPlan.discount_percent: 10}, synchronize_session=False
+        )
+        db.commit()
+    finally:
+        db.close()
+
+    second = _create_order(token, plan.id)
+    assert second["id"] != first["id"]
+    assert second["original_amount"] == "99000"
+    assert second["discount_percent"] == 10
+    assert second["discount_amount"] == "9900"
+    assert second["amount"] == "89100"
+
+    db = SessionLocal()
+    try:
+        previous = db.get(PaymentOrder, uuid.UUID(first["id"]))
+        assert previous is not None
+        assert previous.status == PaymentOrderStatus.CANCELLED
+    finally:
+        db.close()
 
 
 def test_recruiter_can_cancel_only_an_owned_pending_order() -> None:

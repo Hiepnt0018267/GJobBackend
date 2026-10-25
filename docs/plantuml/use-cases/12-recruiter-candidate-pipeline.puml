@@ -1,0 +1,49 @@
+@startuml
+title GJob - Quản lý ứng viên và xếp hạng AI
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Nhà tuyển dụng" as Recruiter
+actor "Dịch vụ AI/Embedding" as AI
+
+rectangle "Quy trình tuyển dụng" {
+  usecase "Xem đơn ứng tuyển" as ListApplications
+  usecase "Tra cứu ứng viên" as SearchApplications
+  usecase "Xem chi tiết ứng viên" as ViewApplication
+  usecase "Xem hoặc tải CV" as AccessCV
+  usecase "Đánh dấu đang xem xét" as Review
+  usecase "Đưa vào danh sách ngắn" as Shortlist
+  usecase "Từ chối ứng viên" as Reject
+  usecase "Đánh dấu đã tuyển" as Hire
+  usecase "Xếp hạng ứng viên bằng AI" as Ranking
+  usecase "Xem phân tích CV - công việc" as DetailedMatch
+}
+
+Recruiter --> ListApplications
+Recruiter --> SearchApplications
+Recruiter --> ViewApplication
+Recruiter --> AccessCV
+Recruiter --> Review
+Recruiter --> Shortlist
+Recruiter --> Reject
+Recruiter --> Hire
+Recruiter --> Ranking
+Recruiter --> DetailedMatch
+
+SearchApplications .> ListApplications : <<extend>>
+ViewApplication .> ListApplications : <<extend>>
+AccessCV .> ViewApplication : <<include>>
+Review .> ViewApplication : <<extend>>
+Shortlist .> ViewApplication : <<extend>>
+Reject .> ViewApplication : <<extend>>
+Hire .> ViewApplication : <<extend>>
+DetailedMatch .> Ranking : <<extend>>
+AI --> Ranking
+AI --> DetailedMatch
+
+note right of Ranking
+  Chỉ khả dụng khi gói dịch vụ
+  có quyền xếp hạng bằng AI.
+end note
+@enduml

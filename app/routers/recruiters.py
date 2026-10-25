@@ -1,6 +1,7 @@
 import uuid
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, Response, UploadFile, status
+from fastapi.responses import FileResponse
 from app.services.ranking_precompute import precompute_entity
 from sqlalchemy.orm import Session
 
@@ -24,6 +25,25 @@ def get_my_recruiter_profile(current_user: User = Depends(require_role(UserRole.
 @router.patch("/me", response_model=RecruiterProfileResponse, status_code=status.HTTP_200_OK, summary="Update current recruiter profile")
 def update_my_recruiter_profile(payload: UpdateRecruiterProfileRequest, current_user: User = Depends(require_role(UserRole.RECRUITER)), db: Session = Depends(get_db)):
     return RecruiterService(db).update_profile(current_user, payload)
+
+
+@router.post("/me/logo", response_model=RecruiterProfileResponse, summary="Upload or replace current recruiter's company logo")
+async def upload_my_company_logo(file: UploadFile = File(...), current_user: User = Depends(require_role(UserRole.RECRUITER)), db: Session = Depends(get_db)):
+    return await RecruiterService(db).upload_company_logo(current_user, file)
+
+
+@router.delete("/me/logo", response_model=RecruiterProfileResponse, summary="Remove current recruiter's company logo")
+def delete_my_company_logo(current_user: User = Depends(require_role(UserRole.RECRUITER)), db: Session = Depends(get_db)):
+    return RecruiterService(db).delete_company_logo(current_user)
+
+
+@router.get("/{recruiter_id}/logo", summary="Read a recruiter's public company logo")
+def get_company_logo(recruiter_id: uuid.UUID, db: Session = Depends(get_db)):
+    return FileResponse(
+        RecruiterService(db).get_company_logo_path(recruiter_id),
+        media_type="image/webp",
+        headers={"Cache-Control": "public, max-age=300"},
+    )
 
 
 @router.get("/me/dashboard", response_model=RecruiterDashboardSummary, status_code=status.HTTP_200_OK, summary="Get current recruiter dashboard summary")

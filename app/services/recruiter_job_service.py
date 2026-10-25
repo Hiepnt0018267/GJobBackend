@@ -13,6 +13,7 @@ from app.schemas.job import (
     RecruiterJobSortOption, validate_effective_salary,
 )
 from app.services.notification_event_service import NotificationEventService
+from app.services.recruiter_profile_completion import missing_recruiter_profile_fields
 
 
 class RecruiterJobService:
@@ -41,6 +42,16 @@ class RecruiterJobService:
         return self._owned_or_404(job_id, user.id, self.repository)
 
     def create_job(self, user: User, payload: JobCreateRequest) -> Job:
+        missing_fields = missing_recruiter_profile_fields(user, user.recruiter_profile)
+        if missing_fields:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "RECRUITER_PROFILE_INCOMPLETE",
+                    "message": "Complete the company profile before creating a job.",
+                    "missing_fields": missing_fields,
+                },
+            )
         job = Job(**payload.model_dump(), recruiter_id=user.id, status=JobStatus.PENDING)
         try:
             self.repository.add(job)

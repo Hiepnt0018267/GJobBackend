@@ -159,6 +159,59 @@ def test_admin_searches_filters_and_paginates_users_server_side():
     assert len(paged.json()["items"]) == 2
 
 
+def test_admin_list_exposes_and_filters_pending_verification_accounts():
+    admin_token = _admin_token()
+    marker = uuid.uuid4().hex
+    db = SessionLocal()
+    try:
+        db.add_all([
+            User(
+                email=f"task10c_pending_candidate_{marker}@example.com",
+                password_hash=hash_password("password123"),
+                full_name=f"Pending Candidate {marker}",
+                role=UserRole.CANDIDATE,
+                email_verified=False,
+            ),
+            User(
+                email=f"task10c_pending_recruiter_{marker}@example.com",
+                password_hash=hash_password("password123"),
+                full_name=f"Pending Recruiter {marker}",
+                role=UserRole.RECRUITER,
+                email_verified=False,
+            ),
+        ])
+        db.commit()
+    finally:
+        db.close()
+
+    response = client.get(
+        BASE,
+        params={"search": marker, "page_size": 100},
+        headers=_headers(admin_token),
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["total"] == 2
+    assert {item["account_status"] for item in response.json()["items"]} == {"PENDING"}
+    assert all(item["email_verified"] is False for item in response.json()["items"])
+
+    pending = client.get(
+        BASE,
+        params={"search": marker, "account_status": "PENDING", "page_size": 100},
+        headers=_headers(admin_token),
+    )
+    assert pending.status_code == 200, pending.text
+    assert pending.json()["total"] == 2
+
+    active = client.get(
+        BASE,
+        params={"search": marker, "account_status": "ACTIVE", "page_size": 100},
+        headers=_headers(admin_token),
+    )
+    assert active.status_code == 200, active.text
+    assert active.json()["items"] == []
+    assert active.json()["total"] == 0
+
+
 def test_admin_views_safe_user_detail_and_handles_missing_user():
     user = _create_user(
         UserRole.RECRUITER,

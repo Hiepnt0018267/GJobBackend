@@ -11,6 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, create_model, model_validator
 
+from app.ai.extraction_diagnostics import CURRENT
 from app.schemas.cv import (
     CVCertificateItem,
     CVEducationItem,
@@ -21,6 +22,7 @@ from app.schemas.cv import (
     CVSkillItem,
 )
 from app.schemas.cv_extraction import StructuredCVExtractionResult
+from app.schemas.cv_optional_field_sanitizer import sanitize_optional_cv_fields
 
 
 CV_EXTRACTION_WIRE_CONTRACT_VERSION = "cv-extraction-sparse-wire-v1"
@@ -41,7 +43,9 @@ def _wire_item(name: str, source: type[BaseModel], *, exclude: frozenset[str] = 
     )
 
 
-CVPersonalInfoWire = _wire_item("CVPersonalInfoWire", CVPersonalInfo)
+CVPersonalInfoWire = _wire_item(
+    "CVPersonalInfoWire", CVPersonalInfo, exclude=frozenset({"avatar_url"})
+)
 CVEducationItemWire = _wire_item("CVEducationItemWire", CVEducationItem)
 CVExperienceItemWire = _wire_item(
     "CVExperienceItemWire",
@@ -116,7 +120,8 @@ class CVExtractionProviderResponse(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def reject_internal_metadata(cls, value: object, info: ValidationInfo) -> object:
+    def prepare_provider_payload(cls, value: object, info: ValidationInfo) -> object:
+        value = sanitize_optional_cv_fields(value, diagnostics=CURRENT.get())
         if (info.context or {}).get("allow_verified_internal_metadata"):
             return value
         if isinstance(value, dict) and isinstance(value.get("experiences"), list):

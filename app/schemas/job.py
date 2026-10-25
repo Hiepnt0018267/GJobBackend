@@ -23,6 +23,7 @@ class JobResponse(BaseModel):
     title: str
     description: str
     company_name: str
+    company_logo_url: Optional[str] = None
     location: Optional[str]
     salary_min: Optional[int]
     salary_max: Optional[int]

@@ -35,7 +35,8 @@ from app.models.payment import (
     PaymentProvider,
     PaymentTransaction,
 )
-from app.models.auth_token import EmailVerificationToken, PasswordResetToken
+from app.models.auth_token import EmailVerificationToken, GoogleFlowToken, PasswordResetToken
+from app.models.user_identity import IdentityProvider, UserIdentity
 
 __all__ = [
     "User", "UserRole", "RecruiterProfile", "Job", "JobStatus", "EmploymentType",
@@ -49,5 +50,5 @@ __all__ = [
     "SubscriptionStatus", "SubscriptionSource",
     "PaymentOrder", "PaymentTransaction", "PaymentOrderStatus",
     "PaymentProvider", "PaymentDisposition",
-    "EmailVerificationToken", "PasswordResetToken",
+    "EmailVerificationToken", "PasswordResetToken", "GoogleFlowToken", "IdentityProvider", "UserIdentity",
 ]

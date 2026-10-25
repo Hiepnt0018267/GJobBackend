@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     FRONTEND_BASE_URL: str = "http://localhost:5173"
+    GOOGLE_CLIENT_ID: str | None = None
+    GOOGLE_FLOW_TOKEN_TTL_MINUTES: int = Field(default=10, ge=5, le=30)
     EMAIL_VERIFICATION_TOKEN_TTL_MINUTES: int = Field(default=30, ge=5, le=1440)
     PASSWORD_RESET_TOKEN_TTL_MINUTES: int = Field(default=30, ge=5, le=1440)
     EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS: int = Field(default=60, ge=1, le=3600)

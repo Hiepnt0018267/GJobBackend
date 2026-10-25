@@ -1,0 +1,28 @@
+@startuml
+title GJob - Gợi ý việc làm theo CV
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Ứng viên" as Candidate
+actor "Dịch vụ AI/Embedding" as AI
+
+rectangle "Gợi ý việc làm" {
+  usecase "Chọn CV dùng để gợi ý" as SelectCV
+  usecase "Xem danh sách việc làm phù hợp" as Recommendations
+  usecase "Lọc và sắp xếp gợi ý" as FilterRecommendations
+  usecase "Xem mức độ và lý do phù hợp" as MatchReasons
+  usecase "Đối chiếu CV với một việc làm" as MatchJob
+}
+
+Candidate --> Recommendations
+Candidate --> FilterRecommendations
+Candidate --> MatchReasons
+Candidate --> MatchJob
+
+Recommendations .> SelectCV : <<include>>
+FilterRecommendations .> Recommendations : <<extend>>
+MatchReasons .> Recommendations : <<extend>>
+AI --> Recommendations
+AI --> MatchJob
+@enduml

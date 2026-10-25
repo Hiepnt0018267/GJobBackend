@@ -1,0 +1,29 @@
+@startuml
+title GJob - Quản lý tài khoản và bảo mật
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Người dùng" as User
+actor "Ứng viên" as Candidate
+actor "Nhà tuyển dụng" as Recruiter
+actor "Quản trị viên" as Admin
+
+User <|-- Candidate
+User <|-- Recruiter
+User <|-- Admin
+
+rectangle "Tài khoản GJob" {
+  usecase "Xem thông tin tài khoản" as ViewAccount
+  usecase "Cập nhật thông tin cá nhân" as UpdateAccount
+  usecase "Đổi mật khẩu" as ChangePassword
+  usecase "Thiết lập mật khẩu cho\ntài khoản đăng nhập Google" as SetPassword
+  usecase "Đăng xuất" as Logout
+}
+
+User --> ViewAccount
+User --> UpdateAccount
+User --> ChangePassword
+User --> SetPassword
+User --> Logout
+@enduml

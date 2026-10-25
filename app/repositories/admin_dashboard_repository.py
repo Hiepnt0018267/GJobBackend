@@ -1,4 +1,4 @@
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.models.application import JobApplication, JobApplicationStatus
@@ -13,15 +13,29 @@ class AdminDashboardRepository:
         self.db = db
 
     def get_user_total_and_activity_counts(self) -> tuple[int, int, int]:
+        visible_user = or_(
+            User.role == UserRole.ADMIN,
+            User.email_verified.is_(True),
+        )
         total, active, inactive = self.db.query(
             func.count(User.id),
             func.count(User.id).filter(User.is_active.is_(True)),
             func.count(User.id).filter(User.is_active.is_(False)),
-        ).one()
+        ).filter(visible_user).one()
         return total, active, inactive
 
     def get_user_counts_by_role(self) -> dict[UserRole, int]:
-        return {role: count for role, count in self.db.query(User.role, func.count(User.id)).group_by(User.role).all()}
+        visible_user = or_(
+            User.role == UserRole.ADMIN,
+            User.email_verified.is_(True),
+        )
+        return {
+            role: count
+            for role, count in self.db.query(User.role, func.count(User.id))
+            .filter(visible_user)
+            .group_by(User.role)
+            .all()
+        }
 
     def get_job_total_and_counts_by_status(self) -> tuple[int, dict[JobStatus, int]]:
         total = self.db.query(func.count(Job.id)).scalar()

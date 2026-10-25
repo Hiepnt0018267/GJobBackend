@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel
 
-from app.models.user import UserRole
+from app.models.user import UserAccountStatus, UserRole
 from app.models.application import JobApplicationStatus
 from app.models.cv import CVSourceType
 from app.models.job import JobStatus
@@ -19,7 +19,10 @@ class AdminUserListItem(BaseModel):
     email: str
     full_name: str
     role: UserRole
+    account_status: UserAccountStatus
     is_active: bool
+    email_verified: bool
+    email_verified_at: datetime | None
     avatar_url: str | None
     created_at: datetime
     updated_at: datetime

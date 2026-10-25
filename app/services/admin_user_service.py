@@ -4,7 +4,7 @@ import uuid
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.models.user import User, UserRole
+from app.models.user import User, UserAccountStatus, UserRole
 from app.repositories.admin_user_repository import AdminUserRepository
 from app.repositories.admin_audit_log_repository import AdminAuditLogRepository
 from app.schemas.admin_user import (
@@ -37,12 +37,15 @@ class AdminUserService:
         self,
         role: UserRole | None,
         is_active: bool | None,
+        account_status: UserAccountStatus | None,
         search: str | None,
         page: int,
         page_size: int,
     ) -> AdminUserListResponse:
         normalized_search = search.strip() if search else None
-        items, total = self.repository.list_users(role, is_active, normalized_search, page, page_size)
+        items, total = self.repository.list_users(
+            role, is_active, account_status, normalized_search, page, page_size
+        )
         return AdminUserListResponse(
             items=[AdminUserListItem.model_validate(user) for user in items],
             page=page,

@@ -23,6 +23,12 @@ class JobService:
     def __init__(self, db: Session) -> None:
         self.repo = JobRepository(db)
 
+    @staticmethod
+    def _job_response(job, profile=None) -> JobResponse:
+        payload = JobResponse.model_validate(job).model_dump()
+        payload["company_logo_url"] = profile.company_logo_url if profile else None
+        return JobResponse(**payload)
+
     def list_jobs(
         self,
         keyword: Optional[str] = None,
@@ -60,8 +66,9 @@ class JobService:
             sort=sort,
         )
         total_pages = math.ceil(total / page_size) if total > 0 else 0
+        profiles = self.repo.get_recruiter_profiles({job.recruiter_id for job in items if job.recruiter_id})
         return JobListResponse(
-            items=[JobResponse.model_validate(j) for j in items],
+            items=[self._job_response(job, profiles.get(job.recruiter_id)) for job in items],
             page=page,
             page_size=page_size,
             total=total,
@@ -89,6 +96,6 @@ class JobService:
                 size=profile.company_size,
             )
         return JobDetailResponse(
-            **JobResponse.model_validate(job).model_dump(),
+            **self._job_response(job, profile).model_dump(),
             company=company,
         )

@@ -1,0 +1,40 @@
+@startuml
+title GJob - Quản lý danh mục gói dịch vụ
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Quản trị viên" as Admin
+
+rectangle "Danh mục gói dịch vụ" {
+  usecase "Xem danh sách gói" as ListPlans
+  usecase "Xem chi tiết gói" as ViewPlan
+  usecase "Tạo gói dịch vụ" as CreatePlan
+  usecase "Chỉnh sửa gói dịch vụ" as EditPlan
+  usecase "Thiết lập giá và chu kỳ" as Pricing
+  usecase "Thiết lập quyền lợi" as Benefits
+  usecase "Thiết lập khuyến mãi" as Discount
+  usecase "Cho phép hoặc ngừng cấp mới" as Availability
+}
+
+Admin --> ListPlans
+Admin --> ViewPlan
+Admin --> CreatePlan
+Admin --> EditPlan
+Admin --> Pricing
+Admin --> Benefits
+Admin --> Discount
+Admin --> Availability
+
+ViewPlan .> ListPlans : <<extend>>
+CreatePlan .> Pricing : <<include>>
+CreatePlan .> Benefits : <<include>>
+EditPlan .> ViewPlan : <<extend>>
+Discount .> EditPlan : <<extend>>
+Availability .> EditPlan : <<extend>>
+
+note right of Availability
+  Ngừng cấp mới không hủy các gói
+  nhà tuyển dụng đang sử dụng.
+end note
+@enduml

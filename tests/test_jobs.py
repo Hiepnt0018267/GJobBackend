@@ -412,7 +412,9 @@ def test_get_job_detail_returns_public_company_summary_from_owner_profile():
 
         list_response = client.get(BASE, params={"search": "Public Company Summary Job"})
         assert list_response.status_code == 200
-        assert "company" not in list_response.json()["items"][0]
+        listed_job = list_response.json()["items"][0]
+        assert "company" not in listed_job
+        assert listed_job["company_logo_url"] == "https://cdn.example.com/gjob.png"
     finally:
         _delete_job(job.id)
         cleanup_db = _db()

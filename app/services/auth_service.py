@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.auth_errors import raise_auth_error
+from app.core.email import normalize_email
 from app.core.config import settings
 from app.core.security import (
     PasswordPolicyError,
@@ -48,7 +49,7 @@ class AuthService:
             raise_auth_error(status.HTTP_409_CONFLICT, "EMAIL_ALREADY_REGISTERED", "An account with this email already exists.")
 
         user = User(
-            email=payload.email,
+            email=normalize_email(str(payload.email)),
             password_hash=hash_password(payload.password),
             full_name=payload.full_name,
             role=payload.role,
@@ -63,11 +64,9 @@ class AuthService:
             token_hash=self._hash_token(raw_token),
             expires_at=now + timedelta(minutes=settings.EMAIL_VERIFICATION_TOKEN_TTL_MINUTES),
         )
-        notification_type = NotificationType.CANDIDATE_REGISTERED if payload.role is UserRole.CANDIDATE else NotificationType.RECRUITER_REGISTERED
         try:
             self.repo.add(user)
             self.tokens.add_verification(verification)
-            self.notification_events.create_registration_admin_notifications(notification_type)
             self.db.commit()
             self.db.refresh(user)
         except Exception:
@@ -79,7 +78,7 @@ class AuthService:
 
     def login(self, payload: LoginRequest) -> LoginResponse:
         user = self.repo.get_by_email(payload.email)
-        if not user or not verify_password(payload.password, user.password_hash):
+        if not user or user.password_hash is None or not verify_password(payload.password, user.password_hash):
             raise_auth_error(status.HTTP_401_UNAUTHORIZED, "INVALID_CREDENTIALS", "Incorrect email or password.")
         if not user.is_active:
             raise_auth_error(status.HTTP_403_FORBIDDEN, "ACCOUNT_DEACTIVATED", "This account has been deactivated.")
@@ -130,7 +129,15 @@ class AuthService:
         user.email_verified = True
         user.email_verified_at = now
         self.tokens.invalidate_verifications(user.id, now)
+        notification_type = (
+            NotificationType.CANDIDATE_REGISTERED
+            if user.role is UserRole.CANDIDATE
+            else NotificationType.RECRUITER_REGISTERED
+        )
         try:
+            self.notification_events.create_registration_admin_notifications(
+                notification_type, user.id
+            )
             self.db.commit()
             self.db.refresh(user)
             return user
@@ -140,7 +147,7 @@ class AuthService:
 
     def forgot_password(self, email: str) -> str:
         user = self.repo.get_by_email(email)
-        if not user or user.role is UserRole.ADMIN or not user.is_active:
+        if not user or user.role is UserRole.ADMIN or not user.is_active or user.password_hash is None:
             return FORGOT_PUBLIC_MESSAGE
 
         now = self._now()
@@ -173,6 +180,8 @@ class AuthService:
         user = self.db.scalar(select(User).where(User.id == token.user_id).with_for_update())
         if user is None:
             raise_auth_error(status.HTTP_400_BAD_REQUEST, "RESET_TOKEN_INVALID", "Password reset token is invalid.")
+        if user.password_hash is None:
+            raise_auth_error(status.HTTP_400_BAD_REQUEST, "RESET_TOKEN_INVALID", "Password reset token is invalid.")
         if verify_password(new_password, user.password_hash):
             raise_auth_error(status.HTTP_409_CONFLICT, "PASSWORD_SAME_AS_CURRENT", "New password must differ from the current password.")
 
@@ -187,11 +196,26 @@ class AuthService:
 
     def change_password(self, user: User, current_password: str, new_password: str) -> None:
         locked_user = self.db.scalar(select(User).where(User.id == user.id).with_for_update())
-        if locked_user is None or not verify_password(current_password, locked_user.password_hash):
+        if locked_user is None or locked_user.password_hash is None or not verify_password(current_password, locked_user.password_hash):
             raise_auth_error(status.HTTP_400_BAD_REQUEST, "CURRENT_PASSWORD_INCORRECT", "Current password is incorrect.")
         self._validate_password(new_password)
         if verify_password(new_password, locked_user.password_hash):
             raise_auth_error(status.HTTP_409_CONFLICT, "PASSWORD_SAME_AS_CURRENT", "New password must differ from the current password.")
+        locked_user.password_hash = hash_password(new_password)
+        locked_user.auth_version += 1
+        try:
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
+
+    def set_password(self, user: User, new_password: str) -> None:
+        locked_user = self.db.scalar(select(User).where(User.id == user.id).with_for_update())
+        if locked_user is None:
+            raise_auth_error(status.HTTP_401_UNAUTHORIZED, "AUTH_SESSION_INVALIDATED", "Authentication session is invalid.")
+        if locked_user.password_hash is not None:
+            raise_auth_error(status.HTTP_409_CONFLICT, "LOCAL_PASSWORD_ALREADY_SET", "A local password already exists.")
+        self._validate_password(new_password)
         locked_user.password_hash = hash_password(new_password)
         locked_user.auth_version += 1
         try:

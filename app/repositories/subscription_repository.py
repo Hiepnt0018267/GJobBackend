@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import and_, func, or_
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.models.subscription import RecruiterSubscription, SubscriptionPlan, SubscriptionStatus
@@ -108,7 +108,14 @@ class SubscriptionRepository:
         )
 
     def list_recruiters_with_effective_subscription(
-        self, *, page: int, page_size: int, now: datetime
+        self,
+        *,
+        search: str | None,
+        is_active: bool | None,
+        plan_code: str | None,
+        page: int,
+        page_size: int,
+        now: datetime,
     ) -> tuple[list[tuple[User, SubscriptionPlan | None, RecruiterSubscription | None]], int]:
         effective_join = and_(
             RecruiterSubscription.recruiter_id == User.id,
@@ -125,7 +132,25 @@ class SubscriptionRepository:
             .outerjoin(SubscriptionPlan, SubscriptionPlan.id == RecruiterSubscription.plan_id)
             .filter(User.role == UserRole.RECRUITER)
         )
-        total = self.db.query(func.count(User.id)).filter(User.role == UserRole.RECRUITER).scalar() or 0
+        if search:
+            search_pattern = f"%{search}%"
+            query = query.filter(
+                or_(User.full_name.ilike(search_pattern), User.email.ilike(search_pattern))
+            )
+        if is_active is not None:
+            query = query.filter(User.is_active.is_(is_active))
+        if plan_code:
+            if plan_code == "FREE":
+                query = query.filter(
+                    or_(
+                        RecruiterSubscription.id.is_(None),
+                        SubscriptionPlan.code == "FREE",
+                    )
+                )
+            else:
+                query = query.filter(SubscriptionPlan.code == plan_code)
+
+        total = query.count()
         rows = (
             query.order_by(User.created_at.desc(), User.id.desc())
             .offset((page - 1) * page_size)

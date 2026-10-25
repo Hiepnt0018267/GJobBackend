@@ -1,0 +1,31 @@
+@startuml
+title GJob - Ứng tuyển và theo dõi đơn
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Ứng viên" as Candidate
+
+rectangle "Đơn ứng tuyển" {
+  usecase "Ứng tuyển công việc" as Apply
+  usecase "Chọn CV ứng tuyển" as SelectCV
+  usecase "Xem danh sách đơn đã nộp" as ListApplications
+  usecase "Tìm kiếm và lọc đơn" as FilterApplications
+  usecase "Xem chi tiết đơn" as ViewApplication
+  usecase "Theo dõi trạng thái đơn" as TrackStatus
+  usecase "Rút đơn ứng tuyển" as Withdraw
+}
+
+Candidate --> Apply
+Candidate --> ListApplications
+Candidate --> FilterApplications
+Candidate --> ViewApplication
+Candidate --> TrackStatus
+Candidate --> Withdraw
+
+Apply .> SelectCV : <<include>>
+FilterApplications .> ListApplications : <<extend>>
+ViewApplication .> ListApplications : <<extend>>
+TrackStatus .> ViewApplication : <<include>>
+Withdraw .> ViewApplication : <<extend>>
+@enduml

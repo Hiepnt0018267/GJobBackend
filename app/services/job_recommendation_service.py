@@ -26,7 +26,8 @@ from app.services.semantic_matching_service import cosine_similarity
 
 logger = logging.getLogger(__name__)
 
-RECOMMENDATION_POLICY_VERSION = "candidate-job-recommendation-v1"
+RECOMMENDATION_POLICY_VERSION = "candidate-job-recommendation-v2-primary-threshold"
+PRIMARY_SIMILARITY_THRESHOLD = 0.50
 
 
 def normalize_recommendation_filters(filters: dict) -> dict:
@@ -63,6 +64,9 @@ class CandidateJobRecommendationService:
         started = time.perf_counter()
         cvs, selected_cv, cv_input, selection_state, cv_inputs = self._select_cv(candidate_id, cv_id)
         jobs = self.job_repository.get_recommendation_jobs(candidate_id, **filters)
+        profiles = self.job_repository.get_recruiter_profiles(
+            {job.recruiter_id for job in jobs if job.recruiter_id}
+        )
         job_inputs = {}
         for job in jobs:
             try:
@@ -99,14 +103,25 @@ class CandidateJobRecommendationService:
                 ) from exc
 
         rows = payload["rows"]
+        primary_rows = [
+            row for row in rows
+            if (
+                row["status"] == JobRecommendationStatus.ranked.value
+                and row["score"] is not None
+                and row["score"] >= PRIMARY_SIMILARITY_THRESHOLD
+            )
+        ]
         jobs_by_id = {str(job.id): job for job in jobs}
         start = (page - 1) * page_size
         items = []
-        for row in rows[start:start + page_size]:
-            base = JobResponse.model_validate(jobs_by_id[row["id"]])
+        for row in primary_rows[start:start + page_size]:
+            job = jobs_by_id[row["id"]]
+            base_payload = JobResponse.model_validate(job).model_dump()
+            profile = profiles.get(job.recruiter_id)
+            base_payload["company_logo_url"] = profile.company_logo_url if profile else None
             items.append(
                 CandidateJobRecommendationItem(
-                    **base.model_dump(),
+                    **base_payload,
                     recommendation_rank=row["rank"],
                     recommendation_status=JobRecommendationStatus(row["status"]),
                     reasons=[JobRecommendationReason.model_validate(reason) for reason in row["reasons"]],
@@ -117,10 +132,10 @@ class CandidateJobRecommendationService:
             for state in ("ranked", "pending", "unavailable", "error")
         }
         logger.info(
-            "Candidate recommendation eligible_job_count=%d cached_ranked_count=%d "
+            "Candidate recommendation eligible_job_count=%d primary_count=%d cached_ranked_count=%d "
             "pending_embedding_count=%d unavailable_count=%d error_count=%d "
             "candidate_signal_status=%s ranking_duration_ms=%.3f snapshot_reused=%s",
-            len(jobs), counts["ranked"], counts["pending"], counts["unavailable"],
+            len(jobs), len(primary_rows), counts["ranked"], counts["pending"], counts["unavailable"],
             counts["error"], payload["candidate_signal_status"],
             (time.perf_counter() - started) * 1000, snapshot_reused,
         )
@@ -128,8 +143,8 @@ class CandidateJobRecommendationService:
             items=items,
             page=page,
             page_size=page_size,
-            total=len(rows),
-            total_pages=math.ceil(len(rows) / page_size),
+            total=len(primary_rows),
+            total_pages=math.ceil(len(primary_rows) / page_size),
             ranking_snapshot=snapshot,
             selected_cv_id=payload["selected_cv_id"],
             candidate_signal_status=JobRecommendationStatus(payload["candidate_signal_status"]),

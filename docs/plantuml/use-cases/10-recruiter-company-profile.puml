@@ -1,0 +1,26 @@
+@startuml
+title GJob - Hồ sơ công ty
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Nhà tuyển dụng" as Recruiter
+
+rectangle "Hồ sơ công ty" {
+  usecase "Xem hồ sơ công ty" as ViewCompany
+  usecase "Hoàn thiện hồ sơ công ty" as CompleteCompany
+  usecase "Cập nhật thông tin công ty" as UpdateCompany
+  usecase "Tải hoặc thay logo công ty" as UploadLogo
+  usecase "Xóa logo công ty" as DeleteLogo
+}
+
+Recruiter --> ViewCompany
+Recruiter --> CompleteCompany
+Recruiter --> UpdateCompany
+Recruiter --> UploadLogo
+Recruiter --> DeleteLogo
+
+CompleteCompany .> UpdateCompany : <<include>>
+UploadLogo .> UpdateCompany : <<extend>>
+DeleteLogo .> UpdateCompany : <<extend>>
+@enduml

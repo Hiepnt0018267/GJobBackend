@@ -15,6 +15,7 @@ from app.main import app
 from app.models.application import JobApplication, JobApplicationStatus
 from app.models.cv import CV, CVSourceType
 from app.models.job import Job, JobStatus
+from app.models.recruiter_profile import RecruiterProfile
 from app.models.user import User, UserRole
 from app.services import job_recommendation_service, ranking_cache
 from app.services.ranking_cache import RankingCache
@@ -70,7 +71,21 @@ class _World:
         finally:
             db.close()
 
-    def job(self, prefix, index, *, status=JobStatus.APPROVED, skills=None):
+    def recruiter(self, *, logo_url):
+        recruiter_id, _ = self.user(UserRole.RECRUITER)
+        db = SessionLocal()
+        try:
+            db.add(RecruiterProfile(
+                user_id=recruiter_id,
+                company_name="Logo Labs",
+                company_logo_url=logo_url,
+            ))
+            db.commit()
+            return recruiter_id
+        finally:
+            db.close()
+
+    def job(self, prefix, index, *, status=JobStatus.APPROVED, skills=None, recruiter_id=None):
         db = SessionLocal()
         try:
             job = Job(
@@ -81,6 +96,7 @@ class _World:
                 location="Ha Noi",
                 skills=skills or ["Python"],
                 status=status,
+                recruiter_id=recruiter_id,
                 created_at=datetime.now(timezone.utc) + timedelta(seconds=index),
             )
             db.add(job)
@@ -111,6 +127,9 @@ class _World:
                 db.query(Job).filter(Job.id.in_(self.jobs)).delete(synchronize_session=False)
             if self.users:
                 db.query(CV).filter(CV.candidate_id.in_(self.users)).delete(synchronize_session=False)
+                db.query(RecruiterProfile).filter(
+                    RecruiterProfile.user_id.in_(self.users)
+                ).delete(synchronize_session=False)
                 db.query(User).filter(User.id.in_(self.users)).delete(synchronize_session=False)
             db.commit()
         finally:
@@ -137,6 +156,24 @@ def _forbid_provider(monkeypatch):
     monkeypatch.setattr(RankingCache, "precompute", forbidden)
 
 
+def test_recommendation_items_include_recruiter_company_logo(world, monkeypatch):
+    candidate_id, token = world.user()
+    world.cv(candidate_id, default=True, skills=[{"name": "Python"}])
+    logo_url = "/api/v1/recruiters/00000000-0000-0000-0000-000000000001/logo?v=test"
+    recruiter_id = world.recruiter(logo_url=logo_url)
+    prefix = f"Task15A-Logo-{uuid.uuid4().hex[:10]}"
+    world.job(prefix, 1, recruiter_id=recruiter_id)
+    _forbid_provider(monkeypatch)
+    monkeypatch.setattr(
+        RankingCache, "vector", lambda self, kind, canonical: ("ranked", [1.0, 0.0])
+    )
+
+    response = client.get(BASE, headers=_headers(token), params={"search": prefix})
+
+    assert response.status_code == 200, response.text
+    assert response.json()["items"][0]["company_logo_url"] == logo_url
+
+
 def test_candidate_only_global_rank_cache_only_pagination_and_grounded_reasons(world, monkeypatch):
     candidate_id, token = world.user()
     cv_id = world.cv(
@@ -151,7 +188,7 @@ def test_candidate_only_global_rank_cache_only_pagination_and_grounded_reasons(w
     job_ids = [world.job(prefix, index, skills=["Python", "FastAPI"]) for index in range(12)]
     pending_job = job_ids[7]
     # The oldest job is deliberately the best match, proving rank happens before page slicing.
-    scores = {job_id: 0.05 + index * 0.04 for index, job_id in enumerate(job_ids)}
+    scores = {job_id: 0.55 + index * 0.02 for index, job_id in enumerate(job_ids)}
     scores[job_ids[0]] = 0.99
     calls = []
 
@@ -180,7 +217,7 @@ def test_candidate_only_global_rank_cache_only_pagination_and_grounded_reasons(w
     assert first.status_code == 200, first.text
     data = first.json()
     assert len(queries) <= 7, "Pool loading must remain bounded, not N+1 per job"
-    assert data["total"] == 12 and data["ranked_count"] == 11 and data["pending_count"] == 1
+    assert data["total"] == 11 and data["ranked_count"] == 11 and data["pending_count"] == 1
     assert data["items"][0]["id"] == str(job_ids[0])
     assert data["selected_cv_id"] == str(cv_id)
     assert data["candidate_signal_status"] == "ranked"
@@ -204,12 +241,67 @@ def test_candidate_only_global_rank_cache_only_pagination_and_grounded_reasons(w
         params={"search": prefix, "page_size": 5, "page": 3, "ranking_snapshot": snapshot},
     )
     seen += [item["id"] for item in third.json()["items"]]
-    assert len(seen) == len(set(seen)) == 12
-    assert third.json()["items"][-1]["id"] == str(pending_job)
-    assert third.json()["items"][-1]["recommendation_status"] == "pending"
+    assert len(seen) == len(set(seen)) == 11
+    assert str(pending_job) not in seen
+    assert third.json()["pending_count"] == 1
     assert client.get(
         BASE, headers=_headers(token), params={"search": prefix, "page": 2}
     ).status_code == 422
+
+
+def test_primary_threshold_filters_before_pagination_without_backfill(world, monkeypatch):
+    candidate_id, token = world.user()
+    world.cv(candidate_id, default=True, skills=[{"name": "Python"}])
+    prefix = f"Task15A-Threshold-{uuid.uuid4().hex[:10]}"
+    job_ids = [world.job(prefix, index) for index in range(5)]
+    scores = dict(zip(job_ids, (0.82, 0.67, 0.51, 0.50, 0.499)))
+    vector_reads = []
+
+    def cached_vector(self, kind, canonical):
+        vector_reads.append((kind, canonical.cv_id if kind == "cv" else canonical.job_id))
+        if kind == "cv":
+            return "ranked", [1.0, 0.0]
+        score = scores[canonical.job_id]
+        return "ranked", [score, math.sqrt(1 - score * score)]
+
+    _forbid_provider(monkeypatch)
+    monkeypatch.setattr(RankingCache, "vector", cached_vector)
+
+    first = client.get(
+        BASE, headers=_headers(token), params={"search": prefix, "page_size": 2}
+    )
+    assert first.status_code == 200, first.text
+    data = first.json()
+    assert data["total"] == 4
+    assert data["total_pages"] == 2
+    assert data["ranked_count"] == 5
+    assert [item["id"] for item in data["items"]] == [
+        str(job_ids[0]), str(job_ids[1])
+    ]
+    assert all(
+        key not in str(data)
+        for key in ("semantic_match_score", "cosine", "provider", "model", "match_percentage")
+    )
+
+    read_count = len(vector_reads)
+    second = client.get(
+        BASE,
+        headers=_headers(token),
+        params={
+            "search": prefix,
+            "page_size": 2,
+            "page": 2,
+            "ranking_snapshot": data["ranking_snapshot"],
+        },
+    )
+    assert second.status_code == 200, second.text
+    assert [item["id"] for item in second.json()["items"]] == [
+        str(job_ids[2]), str(job_ids[3])
+    ]
+    assert str(job_ids[4]) not in {
+        item["id"] for item in data["items"] + second.json()["items"]
+    }
+    assert len(vector_reads) == read_count
 
 
 def test_cv_selection_fallback_explicit_ownership_and_signal_unavailable(world, monkeypatch):
@@ -243,13 +335,15 @@ def test_cv_selection_fallback_explicit_ownership_and_signal_unavailable(world, 
     assert explicit_empty.status_code == 200
     assert explicit_empty.json()["selected_cv_id"] == str(empty_default)
     assert explicit_empty.json()["candidate_signal_status"] == "unavailable"
-    assert explicit_empty.json()["items"][0]["recommendation_status"] == "unavailable"
+    assert explicit_empty.json()["items"] == []
+    assert explicit_empty.json()["total"] == 0
+    assert explicit_empty.json()["unavailable_count"] == 1
     assert client.get(
         BASE, headers=_headers(token), params={"search": prefix, "cv_id": str(foreign_cv)}
     ).status_code == 404
 
 
-def test_all_application_states_are_ineligible_and_missing_job_cache_stays_visible(world, monkeypatch):
+def test_all_application_states_are_ineligible_and_missing_job_cache_stays_in_counts(world, monkeypatch):
     candidate_id, token = world.user()
     cv_id = world.cv(candidate_id, default=True, skills=[{"name": "Python"}])
     prefix = f"Task15A-Eligibility-{uuid.uuid4().hex[:10]}"
@@ -273,14 +367,14 @@ def test_all_application_states_are_ineligible_and_missing_job_cache_stays_visib
     )
     response = client.get(BASE, headers=_headers(token), params={"search": prefix})
     assert response.status_code == 200, response.text
-    assert response.json()["total"] == 4
-    assert {item["id"] for item in response.json()["items"]} == set(map(str, eligible))
-    assert all(item["recommendation_status"] == "pending" for item in response.json()["items"])
+    assert response.json()["total"] == 0
+    assert response.json()["items"] == []
+    assert response.json()["pending_count"] == 4
     assert not set(map(str, excluded)) & {item["id"] for item in response.json()["items"]}
     assert not set(map(str, hidden)) & {item["id"] for item in response.json()["items"]}
 
 
-def test_ranked_pending_unavailable_error_order_and_no_score_threshold(world, monkeypatch):
+def test_below_threshold_and_unranked_states_are_excluded_but_counted(world, monkeypatch):
     candidate_id, token = world.user()
     world.cv(candidate_id, default=True, skills=[{"name": "Python"}])
     prefix = f"Task15A-States-{uuid.uuid4().hex[:10]}"
@@ -300,12 +394,9 @@ def test_ranked_pending_unavailable_error_order_and_no_score_threshold(world, mo
     response = client.get(BASE, headers=_headers(token), params={"search": prefix})
     assert response.status_code == 200, response.text
     data = response.json()
-    assert data["total"] == 4
-    assert [item["recommendation_status"] for item in data["items"]] == [
-        "ranked", "error", "unavailable", "pending"
-    ]
-    assert data["items"][0]["id"] == str(job_ids[0])
-    assert data["items"][0]["recommendation_rank"] == 1
+    assert data["total"] == 0
+    assert data["total_pages"] == 0
+    assert data["items"] == []
     assert data["ranked_count"] == data["pending_count"] == data["unavailable_count"] == data["error_count"] == 1
 
 
@@ -325,7 +416,9 @@ def test_candidate_without_usable_cv_is_unavailable_without_job_vector_reads(wor
     assert response.status_code == 200, response.text
     assert response.json()["selected_cv_id"] is None
     assert response.json()["candidate_signal_status"] == "unavailable"
-    assert response.json()["items"][0]["recommendation_status"] == "unavailable"
+    assert response.json()["items"] == []
+    assert response.json()["total"] == 0
+    assert response.json()["unavailable_count"] == 1
     assert not job_reads
 
 
@@ -348,8 +441,9 @@ def test_candidate_embedding_cache_miss_is_pending_without_job_reads_or_provider
     response = client.get(BASE, headers=_headers(token), params={"search": prefix})
     assert response.status_code == 200, response.text
     assert response.json()["candidate_signal_status"] == "pending"
-    assert response.json()["pending_count"] == response.json()["total"] == 3
-    assert all(item["recommendation_status"] == "pending" for item in response.json()["items"])
+    assert response.json()["pending_count"] == 3
+    assert response.json()["total"] == 0
+    assert response.json()["items"] == []
     assert reads == ["cv"]
 
 

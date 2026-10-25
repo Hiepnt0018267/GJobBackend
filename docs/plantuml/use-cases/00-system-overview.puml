@@ -1,0 +1,51 @@
+@startuml
+title GJob - Sơ đồ Use Case tổng quan
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Khách" as Guest
+actor "Người dùng" as User
+actor "Ứng viên" as Candidate
+actor "Nhà tuyển dụng" as Recruiter
+actor "Quản trị viên" as Admin
+
+User <|-- Candidate
+User <|-- Recruiter
+User <|-- Admin
+
+rectangle "Hệ thống GJob" {
+  usecase "Xác thực tài khoản" as Authentication
+  usecase "Quản lý tài khoản" as Account
+  usecase "Quản lý thông báo" as Notifications
+  usecase "Quản lý hồ sơ và CV" as CandidateProfileCV
+  usecase "Khám phá việc làm" as JobDiscovery
+  usecase "Ứng tuyển việc làm" as ApplyJob
+  usecase "Nhận gợi ý việc làm" as Recommendations
+  usecase "Quản lý hồ sơ công ty" as CompanyProfile
+  usecase "Quản lý tuyển dụng" as Recruitment
+  usecase "Sử dụng gói dịch vụ" as Subscription
+  usecase "Quản trị người dùng" as UserAdmin
+  usecase "Kiểm duyệt nội dung" as Moderation
+  usecase "Quản lý mẫu CV" as TemplateAdmin
+  usecase "Quản lý gói dịch vụ" as PlanAdmin
+  usecase "Quản lý doanh thu và giao dịch" as PaymentAdmin
+}
+
+Guest --> Authentication
+Guest --> JobDiscovery
+User --> Account
+User --> Notifications
+Candidate --> CandidateProfileCV
+Candidate --> JobDiscovery
+Candidate --> ApplyJob
+Candidate --> Recommendations
+Recruiter --> CompanyProfile
+Recruiter --> Recruitment
+Recruiter --> Subscription
+Admin --> UserAdmin
+Admin --> Moderation
+Admin --> TemplateAdmin
+Admin --> PlanAdmin
+Admin --> PaymentAdmin
+@enduml

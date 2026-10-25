@@ -1,0 +1,38 @@
+@startuml
+title GJob - Thanh toán gói dịch vụ
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Nhà tuyển dụng" as Recruiter
+actor "VietQR" as VietQR
+actor "Ngân hàng" as Bank
+actor "SePay" as SePay
+
+rectangle "Thanh toán" {
+  usecase "Tạo đơn thanh toán" as CreateOrder
+  usecase "Xem thông tin chuyển khoản" as BankInfo
+  usecase "Xem mã QR thanh toán" as QR
+  usecase "Theo dõi trạng thái thanh toán" as TrackOrder
+  usecase "Hủy đơn đang chờ thanh toán" as CancelOrder
+  usecase "Xác nhận giao dịch" as ConfirmPayment
+}
+
+Recruiter --> CreateOrder
+Recruiter --> BankInfo
+Recruiter --> QR
+Recruiter --> TrackOrder
+Recruiter --> CancelOrder
+
+CreateOrder .> BankInfo : <<include>>
+CreateOrder .> QR : <<include>>
+CancelOrder .> TrackOrder : <<extend>>
+VietQR --> QR
+Bank --> BankInfo
+SePay --> ConfirmPayment
+
+note right of ConfirmPayment
+  Khi giao dịch hợp lệ, hệ thống
+  tự kích hoạt hoặc gia hạn gói.
+end note
+@enduml

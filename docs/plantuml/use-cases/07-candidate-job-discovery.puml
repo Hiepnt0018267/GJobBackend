@@ -1,0 +1,36 @@
+@startuml
+title GJob - Tìm kiếm và lưu việc làm
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+
+actor "Khách" as Guest
+actor "Ứng viên" as Candidate
+
+rectangle "Khám phá việc làm" {
+  usecase "Xem danh sách việc làm" as BrowseJobs
+  usecase "Tìm kiếm, lọc và sắp xếp" as SearchJobs
+  usecase "Xem nhanh việc làm" as QuickView
+  usecase "Xem chi tiết việc làm" as ViewJob
+  usecase "Lưu việc làm" as SaveJob
+  usecase "Xem việc làm đã lưu" as SavedJobs
+  usecase "Bỏ lưu việc làm" as UnsaveJob
+}
+
+Guest --> BrowseJobs
+Guest --> SearchJobs
+Guest --> QuickView
+Guest --> ViewJob
+Candidate --> BrowseJobs
+Candidate --> SearchJobs
+Candidate --> QuickView
+Candidate --> ViewJob
+Candidate --> SaveJob
+Candidate --> SavedJobs
+Candidate --> UnsaveJob
+
+SearchJobs .> BrowseJobs : <<extend>>
+QuickView .> BrowseJobs : <<extend>>
+SaveJob .> ViewJob : <<extend>>
+UnsaveJob .> SavedJobs : <<extend>>
+@enduml
