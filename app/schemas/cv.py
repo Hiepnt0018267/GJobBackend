@@ -1,13 +1,21 @@
 import uuid
+import re
 from datetime import date, datetime
 from enum import Enum
-from typing import Any, get_args
+from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl, PrivateAttr, ValidationInfo, field_validator, model_validator
 
-from app.schemas.cv_template import CVTemplateSummary
+from app.schemas.cv_template import (
+    CVTemplateSectionVisibility,
+    CVTemplateSummary,
+    CVTemplateThemeConfig,
+    normalize_hex_color,
+)
 from app.models.cv import CVSourceType
 from app.models.cv_extraction import CVExtractionStatus
+from app.models.cv_presentation import CVPresentationLocale
+from app.models.cv_template import CVFontFamily, CVFontScale, CVHeadingStyle, CVLineSpacing, CVSectionSpacing
 from app.schemas.partial_date import CVDate, definitely_reversed
 from app.schemas.source_date_consistency import SourceDateConsistency, VerifiedSourceConflicts
 
@@ -185,6 +193,75 @@ class CVCreateRequest(_StrictModel):
     _trim_strings = field_validator("title", "career_objective", mode="before")(_trim_non_blank)
 
 
+class CVSectionVisibility(CVTemplateSectionVisibility):
+    pass
+
+
+class CVSectionVisibilityOverride(_StrictModel):
+    summary: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    experience: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    education: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    skills: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    projects: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    certificates: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    languages: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class CVTextMark(_StrictModel):
+    bold: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    italic: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    underline: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    font_family: CVFontFamily | None = Field(default=None, exclude_if=lambda value: value is None)
+    font_size: int | None = Field(default=None, ge=8, le=32, exclude_if=lambda value: value is None)
+    color: str | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @field_validator("color", mode="before")
+    @classmethod
+    def normalize_optional_color(cls, value):
+        return None if value is None else normalize_hex_color(value)
+
+
+class CVTextSpan(_StrictModel):
+    text: str = Field(min_length=1, max_length=5000)
+    marks: CVTextMark = Field(default_factory=CVTextMark)
+
+
+class CVFieldTextFormatting(_StrictModel):
+    spans: list[CVTextSpan] = Field(min_length=1, max_length=256)
+
+
+class CVTextFormatting(_StrictModel):
+    version: Literal[1] = 1
+    fields: dict[str, CVFieldTextFormatting] = Field(default_factory=dict, max_length=200)
+
+    @field_validator("fields")
+    @classmethod
+    def validate_field_ids(cls, value):
+        field_id = re.compile(r"^[a-z][a-z0-9_.:-]{0,119}$")
+        if any(not field_id.fullmatch(key) for key in value):
+            raise ValueError("invalid text formatting field id")
+        if sum(len(span.text) for field in value.values() for span in field.spans) > 100_000:
+            raise ValueError("text formatting payload is too large")
+        return value
+
+
+class CVCandidatePresentationOverrides(_StrictModel):
+    primary_color: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    secondary_color: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    font_family: CVFontFamily | None = Field(default=None, exclude_if=lambda value: value is None)
+    font_scale: CVFontScale | None = Field(default=None, exclude_if=lambda value: value is None)
+    section_spacing: CVSectionSpacing | None = Field(default=None, exclude_if=lambda value: value is None)
+    line_spacing: CVLineSpacing | None = Field(default=None, exclude_if=lambda value: value is None)
+    heading_style: CVHeadingStyle | None = Field(default=None, exclude_if=lambda value: value is None)
+    section_visibility: CVSectionVisibilityOverride | None = Field(default=None, exclude_if=lambda value: value is None)
+    text_formatting: CVTextFormatting | None = Field(default=None, exclude_if=lambda value: value is None)
+
+    @field_validator("primary_color", "secondary_color", mode="before")
+    @classmethod
+    def normalize_optional_color(cls, value):
+        return None if value is None else normalize_hex_color(value)
+
+
 class CVUpdateRequest(_StrictModel):
     title: str | None = Field(default=None, min_length=1, max_length=255)
     template_id: uuid.UUID | None = None
@@ -196,8 +273,78 @@ class CVUpdateRequest(_StrictModel):
     projects: list[CVProjectItem] | None = Field(default=None, max_length=100)
     certificates: list[CVCertificateItem] | None = Field(default=None, max_length=100)
     languages: list[CVLanguageItem] | None = Field(default=None, max_length=100)
+    locale: CVPresentationLocale | None = None
+    primary_color: str | None = None
+    secondary_color: str | None = None
+    font_family: CVFontFamily | None = None
+    font_scale: CVFontScale | None = None
+    section_spacing: CVSectionSpacing | None = None
+    line_spacing: CVLineSpacing | None = None
+    heading_style: CVHeadingStyle | None = None
+    section_visibility: CVSectionVisibilityOverride | None = None
+    text_formatting: CVTextFormatting | None = None
+    reset_overrides: bool | None = None
 
     _trim_strings = field_validator("title", "career_objective", mode="before")(_trim_non_blank)
+
+    @field_validator("primary_color", "secondary_color", mode="before")
+    @classmethod
+    def normalize_optional_color(cls, value):
+        return None if value is None else normalize_hex_color(value)
+
+
+class CVContentUpdateRequest(_StrictModel):
+    title: str | None = Field(default=None, min_length=1, max_length=255)
+    personal_info: CVPersonalInfo | None = None
+    career_objective: str | None = Field(default=None, max_length=5000)
+    educations: list[CVEducationItem] | None = Field(default=None, max_length=100)
+    experiences: list[CVExperienceItem] | None = Field(default=None, max_length=100)
+    skills: list[CVSkillItem] | None = Field(default=None, max_length=100)
+    projects: list[CVProjectItem] | None = Field(default=None, max_length=100)
+    certificates: list[CVCertificateItem] | None = Field(default=None, max_length=100)
+    languages: list[CVLanguageItem] | None = Field(default=None, max_length=100)
+
+    _trim_strings = field_validator("title", "career_objective", mode="before")(_trim_non_blank)
+
+
+class CVPresentationUpdateRequest(_StrictModel):
+    template_id: uuid.UUID | None = None
+    locale: CVPresentationLocale | None = None
+    primary_color: str | None = None
+    secondary_color: str | None = None
+    font_family: CVFontFamily | None = None
+    font_scale: CVFontScale | None = None
+    section_spacing: CVSectionSpacing | None = None
+    line_spacing: CVLineSpacing | None = None
+    heading_style: CVHeadingStyle | None = None
+    section_visibility: CVSectionVisibilityOverride | None = None
+    text_formatting: CVTextFormatting | None = None
+    reset_overrides: bool | None = None
+
+    @field_validator("primary_color", "secondary_color", mode="before")
+    @classmethod
+    def normalize_optional_color(cls, value):
+        return None if value is None else normalize_hex_color(value)
+
+    @model_validator(mode="after")
+    def reject_null_identity_fields(self):
+        for field in ("template_id", "locale"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+        return self
+
+
+class CVPresentationResponse(BaseModel):
+    template_id: uuid.UUID
+    template: CVTemplateSummary
+    locale: CVPresentationLocale
+    template_config_snapshot: CVTemplateThemeConfig
+    candidate_overrides: CVCandidatePresentationOverrides
+    presentation_version: int
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class CVUploadedFileMetadata(BaseModel):
@@ -216,6 +363,8 @@ class CVListItem(BaseModel):
     source_type: CVSourceType
     template_id: uuid.UUID | None
     template: CVTemplateSummary | None
+    presentation: CVPresentationResponse | None
+    content_version: int
     original_filename: str | None = None
     mime_type: str | None = None
     file_size: int | None = None

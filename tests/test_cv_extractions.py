@@ -111,7 +111,7 @@ def _create_cv(candidate_id: uuid.UUID, source_type: CVSourceType) -> CV:
             uploaded_at=now,
         )
     else:
-        values["template_id"] = uuid.UUID("10000000-0000-0000-0000-000000000001")
+        values["template_id"] = uuid.UUID("20000000-0000-0000-0000-000000000001")
     cv = CV(**values)
     db = SessionLocal()
     try:

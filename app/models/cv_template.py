@@ -1,22 +1,34 @@
 import enum
+import json
 import uuid
+from copy import deepcopy
 from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
 
 from sqlalchemy import Boolean, DateTime, Enum, Index, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+from app.contracts.cv_renderer_ats import get_cv_renderer_ats_qualification
 
 
 class CVTemplateLayoutKey(str, enum.Enum):
-    MODERN = "MODERN"
-    CLASSIC = "CLASSIC"
-    MINIMAL = "MINIMAL"
+    SIMPLE_SINGLE_COLUMN = "SIMPLE_SINGLE_COLUMN"
+    PROFESSIONAL_SIDEBAR = "PROFESSIONAL_SIDEBAR"
+    PROFESSIONAL_CLEAN_RIGHT_SIDEBAR = "PROFESSIONAL_CLEAN_RIGHT_SIDEBAR"
+    CREATIVE_DARK_COLUMNS = "CREATIVE_DARK_COLUMNS"
+    FIGMA_A4_PROFILE_TIMELINE = "FIGMA_A4_PROFILE_TIMELINE"
+    FIGMA_PURPLE_PROFILE = "FIGMA_PURPLE_PROFILE"
+    FIGMA_CLEAN_SIDEBAR = "FIGMA_CLEAN_SIDEBAR"
+    FIGMA_MONOCHROME_PORTRAIT = "FIGMA_MONOCHROME_PORTRAIT"
+    FIGMA_EDITORIAL_PORTRAIT = "FIGMA_EDITORIAL_PORTRAIT"
 
 
 class CVFontFamily(str, enum.Enum):
     INTER = "INTER"
+    ROBOTO = "ROBOTO"
     ARIAL = "ARIAL"
     TIMES_NEW_ROMAN = "TIMES_NEW_ROMAN"
 
@@ -33,46 +45,34 @@ class CVSectionSpacing(str, enum.Enum):
     RELAXED = "RELAXED"
 
 
+class CVLineSpacing(str, enum.Enum):
+    COMPACT = "COMPACT"
+    NORMAL = "NORMAL"
+    RELAXED = "RELAXED"
+
+
 class CVHeadingStyle(str, enum.Enum):
     SOLID = "SOLID"
     UNDERLINE = "UNDERLINE"
     MINIMAL = "MINIMAL"
 
 
-DEFAULT_CV_TEMPLATE_THEME_CONFIGS: dict[CVTemplateLayoutKey, dict[str, str]] = {
-    CVTemplateLayoutKey.MODERN: {
-        "primary_color": "#2563EB",
-        "font_family": CVFontFamily.INTER.value,
-        "font_scale": CVFontScale.NORMAL.value,
-        "section_spacing": CVSectionSpacing.NORMAL.value,
-        "heading_style": CVHeadingStyle.SOLID.value,
-    },
-    CVTemplateLayoutKey.CLASSIC: {
-        "primary_color": "#0F172A",
-        "font_family": CVFontFamily.INTER.value,
-        "font_scale": CVFontScale.NORMAL.value,
-        "section_spacing": CVSectionSpacing.NORMAL.value,
-        "heading_style": CVHeadingStyle.UNDERLINE.value,
-    },
-    CVTemplateLayoutKey.MINIMAL: {
-        "primary_color": "#334155",
-        "font_family": CVFontFamily.INTER.value,
-        "font_scale": CVFontScale.NORMAL.value,
-        "section_spacing": CVSectionSpacing.COMPACT.value,
-        "heading_style": CVHeadingStyle.MINIMAL.value,
-    },
+_DEFAULTS_PATH = Path(__file__).resolve().parents[1] / "contracts" / "cv_renderer_defaults.json"
+_RAW_DEFAULTS: dict[str, dict[str, Any]] = json.loads(_DEFAULTS_PATH.read_text(encoding="utf-8"))
+DEFAULT_CV_TEMPLATE_THEME_CONFIGS: dict[CVTemplateLayoutKey, dict[str, Any]] = {
+    CVTemplateLayoutKey(key): value for key, value in _RAW_DEFAULTS.items()
 }
 
 
-def default_cv_template_theme_config(layout_key: CVTemplateLayoutKey | str | None) -> dict[str, str]:
+def default_cv_template_theme_config(layout_key: CVTemplateLayoutKey | str | None) -> dict[str, Any]:
     try:
-        normalized_layout = CVTemplateLayoutKey(layout_key or CVTemplateLayoutKey.MODERN)
+        normalized_layout = CVTemplateLayoutKey(layout_key or CVTemplateLayoutKey.SIMPLE_SINGLE_COLUMN)
     except ValueError:
-        normalized_layout = CVTemplateLayoutKey.MODERN
-    return dict(DEFAULT_CV_TEMPLATE_THEME_CONFIGS[normalized_layout])
+        normalized_layout = CVTemplateLayoutKey.SIMPLE_SINGLE_COLUMN
+    return deepcopy(DEFAULT_CV_TEMPLATE_THEME_CONFIGS[normalized_layout])
 
 
-def _theme_config_default(context) -> dict[str, str]:
+def _theme_config_default(context) -> dict[str, Any]:
     return default_cv_template_theme_config(context.get_current_parameters().get("layout_key"))
 
 
@@ -87,12 +87,18 @@ class CVTemplate(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    code: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+        unique=True,
+        default=lambda: f"LEGACY_{uuid.uuid4().hex.upper()}",
+    )
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     layout_key: Mapped[CVTemplateLayoutKey] = mapped_column(
         Enum(CVTemplateLayoutKey, name="cvtemplatelayoutkey"), nullable=False
     )
-    theme_config: Mapped[dict[str, str]] = mapped_column(
+    theme_config: Mapped[dict[str, Any]] = mapped_column(
         JSONB,
         nullable=False,
         default=_theme_config_default,
@@ -114,4 +120,30 @@ class CVTemplate(Base):
         onupdate=lambda: datetime.now(timezone.utc),
     )
 
-    cvs: Mapped[list["CV"]] = relationship(back_populates="template")
+    presentations: Mapped[list["CVPresentation"]] = relationship(
+        back_populates="template"
+    )
+    industry_groups: Mapped[list["CVIndustryGroup"]] = relationship(
+        secondary="cv_template_industries",
+        order_by="CVIndustryGroup.code",
+    )
+    job_positions: Mapped[list["CVJobPosition"]] = relationship(
+        secondary="cv_template_positions",
+        order_by="CVJobPosition.code",
+    )
+    experience_assignments: Mapped[list["CVTemplateExperienceAssignment"]] = relationship(
+        cascade="all, delete-orphan",
+        order_by="CVTemplateExperienceAssignment.experience_level",
+    )
+    style_assignments: Mapped[list["CVTemplateStyleAssignment"]] = relationship(
+        cascade="all, delete-orphan",
+        order_by="CVTemplateStyleAssignment.style",
+    )
+
+    @property
+    def ats_status(self):
+        return get_cv_renderer_ats_qualification(self.layout_key).status
+
+    @property
+    def qualification_version(self) -> str:
+        return get_cv_renderer_ats_qualification(self.layout_key).qualification_version

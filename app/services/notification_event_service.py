@@ -12,6 +12,7 @@ from app.services.notification_service import NotificationService
 
 
 _HTML_TAG_PATTERN = re.compile(r"<\s*/?\s*[a-zA-Z][^>]*>")
+_SCRIPT_STYLE_PATTERN = re.compile(r"<\s*(script|style)[^>]*>.*?<\s*/\s*\1\s*>", re.DOTALL | re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -122,6 +123,33 @@ def build_job_notification(
     raise ValueError("unsupported job notification type")
 
 
+def _sanitize_plain_text(value: str | None, max_length: int, fallback: str) -> str:
+    if not value:
+        return fallback
+    clean = _SCRIPT_STYLE_PATTERN.sub("", value)
+    clean = _HTML_TAG_PATTERN.sub("", clean)
+    clean = " ".join(clean.split()).strip()
+    if not clean:
+        return fallback
+    if len(clean) > max_length:
+        clean = clean[:max_length].rstrip()
+    return clean
+
+
+def build_company_new_job_notification(
+    company_name: str | None,
+    job_title: str,
+) -> NotificationCopy:
+    safe_company = _sanitize_plain_text(company_name, max_length=100, fallback="Công ty")
+    safe_title = _sanitize_plain_text(job_title, max_length=150, fallback="vị trí mới")
+    title = f"{safe_company} vừa có việc làm mới"
+    message = f"{safe_company} đang tuyển {safe_title}. Xem thông tin và ứng tuyển ngay."
+    return NotificationCopy(
+        title=title[:200],
+        message=message[:2000],
+    )
+
+
 class NotificationEventService:
     """Creates domain notifications in the caller-owned transaction."""
 
@@ -220,4 +248,52 @@ class NotificationEventService:
             build_job_notification(notification_type, job_title),
             NotificationTargetType.JOB,
             job_id,
+        )
+
+    def create_company_new_job_notifications(
+        self,
+        recipient_user_ids: list[uuid.UUID],
+        company_name: str | None,
+        job_id: uuid.UUID,
+        job_title: str,
+    ) -> int:
+        if not recipient_user_ids:
+            return 0
+        copy = build_company_new_job_notification(company_name, job_title)
+        unique_recipient_ids = list(dict.fromkeys(recipient_user_ids))
+        return self.notification_service.bulk_create_company_new_job_notifications(
+            recipient_user_ids=unique_recipient_ids,
+            title=copy.title,
+            message=copy.message,
+            job_id=job_id,
+        )
+
+    def create_feedback_admin_notifications(
+        self,
+        feedback_id: uuid.UUID,
+        topic: str,
+        content: str,
+        rating: int,
+        sender_name: str | None = None,
+    ) -> int:
+        _topic_labels = {
+            "CV_TOOL": "Công cụ tạo CV",
+            "AI_MATCHING": "Tính năng AI Matching",
+            "JOB_SEARCH": "Tìm kiếm và lọc việc làm",
+            "JOB_NOTIFICATION": "Thông báo việc làm",
+            "WEBSITE_UI_UX": "Giao diện / Trải nghiệm web",
+            "OTHER": "Khác",
+        }
+        topic_label = _topic_labels.get(topic, topic)
+        title = f"Góp ý sản phẩm: {topic_label}"
+        sender_label = sender_name.strip() if sender_name and sender_name.strip() else "Khách vãng lai"
+        safe_content = _sanitize_plain_text(content, max_length=500, fallback="Nội dung góp ý")
+        message = f"{sender_label} ({rating}⭐): {safe_content}"
+        return self.notification_service.create_notifications_for_existing_recipients(
+            self.user_repository.list_active_admin_ids(),
+            NotificationType.FEEDBACK_RECEIVED,
+            title[:200],
+            message[:2000],
+            NotificationTargetType.FEEDBACK,
+            feedback_id,
         )

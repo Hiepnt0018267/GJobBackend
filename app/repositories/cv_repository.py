@@ -1,8 +1,9 @@
 import uuid
 
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.cv import CV
+from app.models.cv_presentation import CVPresentation
 
 
 class CVRepository:
@@ -11,7 +12,9 @@ class CVRepository:
 
     def list_for_candidate(self, candidate_id: uuid.UUID) -> list[CV]:
         return (
-            self.db.query(CV).options(joinedload(CV.template))
+            self.db.query(CV).options(
+                joinedload(CV.presentation).joinedload(CVPresentation.template)
+            )
             .filter(CV.candidate_id == candidate_id)
             .order_by(CV.is_default.desc(), CV.updated_at.desc(), CV.id.desc())
             .all()
@@ -19,7 +22,9 @@ class CVRepository:
 
     def get_for_candidate(self, cv_id: uuid.UUID, candidate_id: uuid.UUID) -> CV | None:
         return (
-            self.db.query(CV).options(joinedload(CV.template))
+            self.db.query(CV).options(
+                joinedload(CV.presentation).joinedload(CVPresentation.template)
+            )
             .filter(CV.id == cv_id, CV.candidate_id == candidate_id)
             .first()
         )
@@ -33,6 +38,9 @@ class CVRepository:
     ) -> CV | None:
         return (
             self.db.query(CV)
+            .options(
+                selectinload(CV.presentation).selectinload(CVPresentation.template)
+            )
             .filter(CV.id == cv_id, CV.candidate_id == candidate_id)
             .with_for_update()
             .first()

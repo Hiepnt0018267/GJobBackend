@@ -3,7 +3,9 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
 
+from app.contracts.cv_renderer_ats import CVATSStatus
 from app.models.cv_template import CVTemplateLayoutKey
+from app.models.cv_template_taxonomy import CVCandidateStyle, CVTemplateExperienceLevel
 from app.schemas.cv_template import CVTemplateThemeConfig
 
 
@@ -32,6 +34,11 @@ class _CVTemplateMetadata(BaseModel):
 
 
 class AdminCVTemplateCreate(_CVTemplateMetadata):
+    code: str = Field(min_length=3, max_length=64, pattern=r"^[A-Z][A-Z0-9_]*$")
+    industry_groups: list[str] = Field(default_factory=list)
+    job_positions: list[str] = Field(default_factory=list)
+    experience_levels: list[CVTemplateExperienceLevel] = Field(default_factory=list)
+    styles: list[CVCandidateStyle] = Field(default_factory=list)
     theme_config: CVTemplateThemeConfig | None = None
     is_active: bool = True
     is_featured: bool = False
@@ -52,6 +59,10 @@ class AdminCVTemplateUpdate(BaseModel):
     thumbnail_url: HttpUrl | None = None
     sort_order: int | None = Field(default=None, ge=0)
     theme_config: CVTemplateThemeConfig | None = None
+    industry_groups: list[str] | None = None
+    job_positions: list[str] | None = None
+    experience_levels: list[CVTemplateExperienceLevel] | None = None
+    styles: list[CVCandidateStyle] | None = None
 
     model_config = ConfigDict(extra="forbid")
 
@@ -84,6 +95,7 @@ class AdminCVTemplateUpdate(BaseModel):
 
 class AdminCVTemplateResponse(BaseModel):
     id: uuid.UUID
+    code: str
     name: str
     description: str | None
     layout_key: CVTemplateLayoutKey
@@ -96,6 +108,12 @@ class AdminCVTemplateResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     usage_count: int
+    industry_groups: list[str]
+    job_positions: list[str]
+    experience_levels: list[CVTemplateExperienceLevel]
+    styles: list[CVCandidateStyle]
+    ats_status: CVATSStatus
+    qualification_version: str
 
 
 class AdminCVTemplateListResponse(BaseModel):

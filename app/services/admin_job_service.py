@@ -4,14 +4,17 @@ import uuid
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.models.admin_audit_log import AdminAuditLog
 from app.models.job import Job, JobStatus
-from app.models.notification import NotificationType
+from app.models.notification import Notification, NotificationTargetType, NotificationType
 from app.models.recruiter_profile import RecruiterProfile
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.repositories.admin_job_repository import AdminJobRepository
 from app.repositories.admin_audit_log_repository import AdminAuditLogRepository
+from app.repositories.company_follow_repository import CompanyFollowRepository
+from app.repositories.job_repository import JobRepository
 from app.schemas.admin_job import AdminJobListResponse, AdminJobResponse
-from app.schemas.job import JobResponse
+from app.schemas.job import JobResponse, JobTaxonomyReferenceResponse
 from app.services.notification_event_service import NotificationEventService
 
 
@@ -19,6 +22,7 @@ class AdminJobService:
     def __init__(self, db: Session) -> None:
         self.repository = AdminJobRepository(db)
         self.audit_repository = AdminAuditLogRepository(db)
+        self.company_follow_repository = CompanyFollowRepository(db)
         self.notification_events = NotificationEventService(db)
 
     def list_jobs(
@@ -73,23 +77,102 @@ class AdminJobService:
     def _to_responses(self, jobs: list[Job]) -> list[AdminJobResponse]:
         recruiter_ids = {job.recruiter_id for job in jobs if job.recruiter_id is not None}
         contexts = self.repository.get_recruiter_contexts(recruiter_ids)
-        return [self._to_response(job, contexts.get(job.recruiter_id)) for job in jobs]
+        industry_ids = {job.industry_group_id for job in jobs if job.industry_group_id is not None}
+        position_ids = {job.job_position_id for job in jobs if job.job_position_id is not None}
+        job_repo = JobRepository(self.repository.db)
+        industries = job_repo.get_industry_groups_by_ids(industry_ids)
+        positions = job_repo.get_job_positions_by_ids(position_ids)
+        return [
+            self._to_response(
+                job,
+                contexts.get(job.recruiter_id),
+                industry=industries.get(job.industry_group_id),
+                position=positions.get(job.job_position_id),
+            )
+            for job in jobs
+        ]
 
     def _to_response(
         self,
         job: Job,
         context: tuple[User, RecruiterProfile | None] | None = None,
+        industry=None,
+        position=None,
     ) -> AdminJobResponse:
         if context is None and job.recruiter_id is not None:
             context = self.repository.get_recruiter_contexts({job.recruiter_id}).get(job.recruiter_id)
+        if industry is None and job.industry_group_id is not None:
+            industry = JobRepository(self.repository.db).get_industry_groups_by_ids({job.industry_group_id}).get(job.industry_group_id)
+        if position is None and job.job_position_id is not None:
+            position = JobRepository(self.repository.db).get_job_positions_by_ids({job.job_position_id}).get(job.job_position_id)
         recruiter, company_profile = context if context is not None else (None, None)
         payload = JobResponse.model_validate(job).model_dump()
+        if industry is not None:
+            payload["industry_group_taxonomy"] = JobTaxonomyReferenceResponse.model_validate(industry)
+        if position is not None:
+            payload["job_position_taxonomy"] = JobTaxonomyReferenceResponse.model_validate(position)
         return AdminJobResponse(
             **payload,
             recruiter_id=job.recruiter_id,
             recruiter_account=recruiter,
             company_profile=company_profile,
         )
+
+    def _is_first_time_approval(self, job_id: uuid.UUID) -> bool:
+        """Check whether this job has ever been approved before."""
+        has_approval_audit = (
+            self.repository.db.query(AdminAuditLog.id)
+            .filter(
+                AdminAuditLog.entity_type == "JOB",
+                AdminAuditLog.entity_id == job_id,
+                AdminAuditLog.action == "JOB_APPROVED",
+            )
+            .first()
+            is not None
+        )
+        if has_approval_audit:
+            return False
+
+        has_company_new_job_notification = (
+            self.repository.db.query(Notification.id)
+            .filter(
+                Notification.type == NotificationType.COMPANY_NEW_JOB,
+                Notification.target_type == NotificationTargetType.JOB,
+                Notification.target_id == job_id,
+            )
+            .first()
+            is not None
+        )
+        if has_company_new_job_notification:
+            return False
+
+        return True
+
+    def _notify_company_followers_new_job(self, job: Job, batch_size: int = 500) -> int:
+        if job.recruiter_id is None:
+            return 0
+
+        profile = (
+            self.repository.db.query(RecruiterProfile)
+            .filter(RecruiterProfile.user_id == job.recruiter_id)
+            .first()
+        )
+        if profile is None:
+            return 0
+
+        company_name = (profile.company_name or job.company_name or "").strip()
+        total_created = 0
+        for candidate_batch in self.company_follow_repository.stream_candidate_follower_ids(
+            profile.id, batch_size=batch_size
+        ):
+            if candidate_batch:
+                total_created += self.notification_events.create_company_new_job_notifications(
+                    candidate_batch,
+                    company_name,
+                    job.id,
+                    job.title,
+                )
+        return total_created
 
     def _transition_pending_job(
         self,
@@ -101,6 +184,11 @@ class AdminJobService:
         try:
             job = self.repository.transition_pending_job(job_id, target_status)
             if job is not None:
+                is_first_approval = (
+                    target_status is JobStatus.APPROVED
+                    and self._is_first_time_approval(job.id)
+                )
+
                 self.audit_repository.add(
                     admin_user_id=current_user.id,
                     action=f"JOB_{target_status.value}",
@@ -119,6 +207,10 @@ class AdminJobService:
                     job.id,
                     job.title,
                 )
+
+                if is_first_approval:
+                    self._notify_company_followers_new_job(job)
+
                 self.repository.commit()
                 return job
         except Exception:

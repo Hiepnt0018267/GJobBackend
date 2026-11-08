@@ -1,4 +1,4 @@
-﻿"""
+"""
 Job repository — database access layer (Task 04).
 Only handles approved public jobs for listing/search.
 """
@@ -10,6 +10,11 @@ from sqlalchemy import and_, or_, func
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.application import JobApplication
+from app.models.cv_template_taxonomy import (
+    CVIndustryGroup,
+    CVJobPosition,
+    cv_job_position_industries,
+)
 from app.models.job import (
     Job,
     JobStatus,
@@ -58,6 +63,64 @@ class JobRepository:
         )
         return {profile.user_id: profile for profile in profiles}
 
+    def get_industry_group(self, item_id: uuid.UUID) -> CVIndustryGroup | None:
+        return self.db.get(CVIndustryGroup, item_id)
+
+    def get_job_position(self, item_id: uuid.UUID) -> CVJobPosition | None:
+        return self.db.get(CVJobPosition, item_id)
+
+    def get_industry_group_by_code(self, code: str) -> CVIndustryGroup | None:
+        return (
+            self.db.query(CVIndustryGroup)
+            .filter(CVIndustryGroup.code == code)
+            .first()
+        )
+
+    def get_job_position_by_code(self, code: str) -> CVJobPosition | None:
+        return (
+            self.db.query(CVJobPosition)
+            .filter(CVJobPosition.code == code)
+            .first()
+        )
+
+    def get_industry_groups_by_ids(
+        self, item_ids: set[uuid.UUID]
+    ) -> dict[uuid.UUID, CVIndustryGroup]:
+        if not item_ids:
+            return {}
+        items = (
+            self.db.query(CVIndustryGroup)
+            .filter(CVIndustryGroup.id.in_(item_ids))
+            .all()
+        )
+        return {item.id: item for item in items}
+
+    def get_job_positions_by_ids(
+        self, item_ids: set[uuid.UUID]
+    ) -> dict[uuid.UUID, CVJobPosition]:
+        if not item_ids:
+            return {}
+        items = (
+            self.db.query(CVJobPosition)
+            .filter(CVJobPosition.id.in_(item_ids))
+            .all()
+        )
+        return {item.id: item for item in items}
+
+    def position_belongs_to_industry(
+        self, position_id: uuid.UUID, industry_id: uuid.UUID
+    ) -> bool:
+        return (
+            self.db.query(CVJobPosition.id)
+            .join(CVJobPosition.industry_groups)
+            .filter(
+                CVJobPosition.id == position_id,
+                CVIndustryGroup.id == industry_id,
+            )
+            .first()
+            is not None
+        )
+
     # ── Public listing ────────────────────────────────────────────────────────
 
     def _public_jobs_query(
@@ -74,6 +137,8 @@ class JobRepository:
         salary_min: Optional[int] = None,
         salary_max: Optional[int] = None,
         skill: Optional[str] = None,
+        industry_group_id: Optional[uuid.UUID] = None,
+        job_position_id: Optional[uuid.UUID] = None,
     ):
         """Build the single APPROVED-job filter contract shared by public views."""
         q = self.db.query(Job).filter(Job.status == JobStatus.APPROVED)
@@ -100,6 +165,19 @@ class JobRepository:
             q = q.filter(Job.experience_level == experience_level)
         if industry:
             q = q.filter(Job.industry == industry)
+        if industry_group_id:
+            q = q.filter(
+                or_(
+                    Job.industry_group_id == industry_group_id,
+                    Job.job_position_id.in_(
+                        self.db.query(cv_job_position_industries.c.job_position_id).filter(
+                            cv_job_position_industries.c.industry_group_id == industry_group_id
+                        )
+                    ),
+                )
+            )
+        if job_position_id:
+            q = q.filter(Job.job_position_id == job_position_id)
         if experience_requirement:
             q = q.filter(Job.experience_requirement == experience_requirement)
         if level:
@@ -149,6 +227,8 @@ class JobRepository:
         salary_min: Optional[int] = None,
         salary_max: Optional[int] = None,
         skill: Optional[str] = None,
+        industry_group_id: Optional[uuid.UUID] = None,
+        job_position_id: Optional[uuid.UUID] = None,
         page: int = 1,
         page_size: int = 10,
         sort: JobSortOption = JobSortOption.newest,
@@ -158,9 +238,20 @@ class JobRepository:
         Only APPROVED jobs are returned.
         """
         q = self._public_jobs_query(
-            keyword, location, employment_type, experience_level, industry,
-            experience_requirement, level, work_mode, salary_type, salary_min,
-            salary_max, skill,
+            keyword=keyword,
+            location=location,
+            employment_type=employment_type,
+            experience_level=experience_level,
+            industry=industry,
+            experience_requirement=experience_requirement,
+            level=level,
+            work_mode=work_mode,
+            salary_type=salary_type,
+            salary_min=salary_min,
+            salary_max=salary_max,
+            skill=skill,
+            industry_group_id=industry_group_id,
+            job_position_id=job_position_id,
         )
 
         total = q.count()

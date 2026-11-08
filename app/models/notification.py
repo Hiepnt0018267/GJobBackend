@@ -19,6 +19,8 @@ class NotificationType(StrEnum):
     JOB_PENDING_REVIEW = "JOB_PENDING_REVIEW"
     JOB_APPROVED = "JOB_APPROVED"
     JOB_REJECTED = "JOB_REJECTED"
+    COMPANY_NEW_JOB = "COMPANY_NEW_JOB"
+    FEEDBACK_RECEIVED = "FEEDBACK_RECEIVED"
 
 
 class NotificationTargetType(StrEnum):
@@ -26,6 +28,7 @@ class NotificationTargetType(StrEnum):
     APPLICATION = "APPLICATION"
     JOB = "JOB"
     CV = "CV"
+    FEEDBACK = "FEEDBACK"
 
 
 class Notification(Base):
@@ -54,6 +57,15 @@ class Notification(Base):
             "ix_notifications_user_unread",
             "user_id",
             postgresql_where=text("read_at IS NULL"),
+        ),
+        Index(
+            "uq_notifications_company_new_job",
+            "user_id",
+            "type",
+            "target_type",
+            "target_id",
+            unique=True,
+            postgresql_where=text("type = 'COMPANY_NEW_JOB'"),
         ),
     )
 

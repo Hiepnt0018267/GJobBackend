@@ -21,7 +21,7 @@ BASE = "/api/v1/recruiters/applications"
 JOB_BASE = "/api/v1/recruiters/jobs"
 CV_BASE = "/api/v1/candidate/cvs"
 JOBS_BASE = "/api/v1/jobs"
-MODERN_TEMPLATE_ID = "10000000-0000-0000-0000-000000000001"
+MODERN_TEMPLATE_ID = "20000000-0000-0000-0000-000000000001"
 
 
 def _headers(token: str) -> dict[str, str]:
@@ -220,7 +220,7 @@ def test_recruiter_detail_is_owned_and_uses_current_cv_reference():
     assert payload["candidate"]["email"].endswith("@example.com")
     assert payload["job"]["title"] == "Detail Job"
     assert payload["cv"]["title"] == "Current CV title"
-    assert payload["cv"]["template"]["layout_key"] == "MODERN"
+    assert payload["cv"]["template"]["layout_key"] == "SIMPLE_SINGLE_COLUMN"
     assert "password_hash" not in str(payload)
     assert client.get(f"{BASE}/{application['id']}", headers=_headers(other_recruiter_token)).status_code == 404
     assert client.get(f"{BASE}/{uuid.uuid4()}", headers=_headers(recruiter_token)).status_code == 404

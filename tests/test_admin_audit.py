@@ -58,7 +58,7 @@ def _create_template(*, active: bool = True) -> str:
     template_id = uuid.uuid4()
     db = SessionLocal()
     try:
-        db.add(CVTemplate(id=template_id, name=f"{MARKER} Template {template_id.hex}", layout_key=CVTemplateLayoutKey.MODERN, is_active=active))
+        db.add(CVTemplate(id=template_id, name=f"{MARKER} Template {template_id.hex}", layout_key=CVTemplateLayoutKey.SIMPLE_SINGLE_COLUMN, is_active=active))
         db.commit()
     finally:
         db.close()

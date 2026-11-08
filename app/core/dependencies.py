@@ -87,6 +87,43 @@ def get_current_user(
     return user
 
 
+def get_optional_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User | None:
+    """Extract and validate Bearer JWT if provided; return None if unauthenticated."""
+    if credentials is None:
+        return None
+
+    token = credentials.credentials
+    if not token or not token.strip():
+        return None
+
+    payload = decode_access_token(token)
+    if payload is None:
+        return None
+
+    user_id_str: str | None = payload.get("sub")
+    if not user_id_str:
+        return None
+
+    try:
+        user_id = uuid.UUID(user_id_str)
+    except ValueError:
+        return None
+
+    repo = UserRepository(db)
+    user = repo.get_by_id(user_id)
+    if user is None or not user.is_active:
+        return None
+
+    token_auth_version = payload.get("auth_version")
+    if not isinstance(token_auth_version, int) or token_auth_version != user.auth_version:
+        return None
+
+    return user
+
+
 def require_role(*roles: UserRole):
     """
     Dependency factory for role-based access control.

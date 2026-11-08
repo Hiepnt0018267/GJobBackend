@@ -384,6 +384,7 @@ def test_get_job_detail_returns_public_company_summary_from_owner_profile():
     db.add(profile)
     db.commit()
     recruiter_id = recruiter.id
+    profile_id = profile.id
     db.close()
 
     job = _create_job(
@@ -397,6 +398,7 @@ def test_get_job_detail_returns_public_company_summary_from_owner_profile():
         data = response.json()
         assert data["title"] == "Public Company Summary Job"
         assert data["company"] == {
+            "id": str(profile_id),
             "name": "GJob Technology",
             "logo_url": "https://cdn.example.com/gjob.png",
             "description": "Nền tảng tuyển dụng công nghệ.",
@@ -409,12 +411,52 @@ def test_get_job_detail_returns_public_company_summary_from_owner_profile():
         assert "public-company-" not in serialized
         assert "0901234567" not in serialized
         assert "private-password-hash" not in serialized
+        assert str(recruiter_id) not in serialized
 
         list_response = client.get(BASE, params={"search": "Public Company Summary Job"})
         assert list_response.status_code == 200
         listed_job = list_response.json()["items"][0]
         assert "company" not in listed_job
         assert listed_job["company_logo_url"] == "https://cdn.example.com/gjob.png"
+    finally:
+        _delete_job(job.id)
+        cleanup_db = _db()
+        cleanup_db.query(RecruiterProfile).filter(
+            RecruiterProfile.user_id == recruiter_id
+        ).delete()
+        cleanup_db.query(User).filter(User.id == recruiter_id).delete()
+        cleanup_db.commit()
+        cleanup_db.close()
+
+
+def test_get_job_detail_uses_posting_name_when_company_profile_name_is_missing():
+    db = _db()
+    recruiter = User(
+        email=f"public-company-fallback-{uuid.uuid4().hex}@example.com",
+        password_hash="private-password-hash",
+        full_name="Private Recruiter Name",
+        role=UserRole.RECRUITER,
+    )
+    db.add(recruiter)
+    db.flush()
+    profile = RecruiterProfile(user_id=recruiter.id, company_name=None)
+    db.add(profile)
+    db.commit()
+    recruiter_id = recruiter.id
+    profile_id = profile.id
+    db.close()
+
+    job = _create_job(
+        title="Public Company Fallback Name Job",
+        company_name="Posting Company Name",
+        recruiter_id=recruiter_id,
+    )
+    try:
+        response = client.get(f"{BASE}/{job.id}")
+        assert response.status_code == 200, response.text
+        assert response.json()["company"]["id"] == str(profile_id)
+        assert response.json()["company"]["name"] == "Posting Company Name"
+        assert "recruiter_id" not in response.json()["company"]
     finally:
         _delete_job(job.id)
         cleanup_db = _db()
@@ -435,6 +477,38 @@ def test_get_job_detail_handles_missing_recruiter_profile():
         assert response.json()["company_name"] == "Test Corp"
     finally:
         _delete_job(job.id)
+
+
+def test_get_job_detail_handles_recruiter_without_company_profile():
+    db = _db()
+    recruiter = User(
+        email=f"public-company-no-profile-{uuid.uuid4().hex}@example.com",
+        password_hash="private-password-hash",
+        full_name="Recruiter Without Company Profile",
+        role=UserRole.RECRUITER,
+    )
+    db.add(recruiter)
+    db.commit()
+    recruiter_id = recruiter.id
+    db.close()
+
+    job = _create_job(
+        title="Job With Recruiter But No Company Profile",
+        company_name="Legacy Posting Company",
+        recruiter_id=recruiter_id,
+    )
+    try:
+        response = client.get(f"{BASE}/{job.id}")
+        assert response.status_code == 200, response.text
+        assert response.json()["company"] is None
+        assert response.json()["company_name"] == "Legacy Posting Company"
+        assert str(recruiter_id) not in response.text
+    finally:
+        _delete_job(job.id)
+        cleanup_db = _db()
+        cleanup_db.query(User).filter(User.id == recruiter_id).delete()
+        cleanup_db.commit()
+        cleanup_db.close()
 
 
 def test_get_job_detail_404():

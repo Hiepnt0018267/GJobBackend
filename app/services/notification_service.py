@@ -3,10 +3,12 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.orm import Session, joinedload
 
+from app.models.feedback import FeedbackStatus, UserFeedback
 from app.models.notification import Notification, NotificationTargetType, NotificationType
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.repositories.notification_repository import NotificationRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.notification import (
@@ -100,6 +102,80 @@ class NotificationService:
             )
         return len(unique_recipient_ids)
 
+    def bulk_create_company_new_job_notifications(
+        self,
+        recipient_user_ids: list[uuid.UUID],
+        title: str,
+        message: str,
+        job_id: uuid.UUID,
+    ) -> int:
+        return self.repository.bulk_insert_company_new_job_notifications(
+            recipient_user_ids=recipient_user_ids,
+            title=title,
+            message=message,
+            job_id=job_id,
+        )
+
+    def _sync_admin_feedback_notifications(self, admin_user: User) -> None:
+        """Ensure all UserFeedbacks have corresponding Notification records for this admin."""
+        if admin_user.role != UserRole.ADMIN:
+            return
+
+        try:
+            existing_feedback_ids = set(
+                self.db.scalars(
+                    select(Notification.target_id).where(
+                        Notification.user_id == admin_user.id,
+                        Notification.target_type == NotificationTargetType.FEEDBACK,
+                    )
+                )
+            )
+
+            feedbacks = list(
+                self.db.scalars(
+                    select(UserFeedback)
+                    .options(joinedload(UserFeedback.user))
+                    .order_by(UserFeedback.created_at.asc())
+                )
+            )
+
+            new_notifications = []
+            _topic_labels = {
+                "CV_TOOL": "Công cụ tạo CV",
+                "AI_MATCHING": "Tính năng AI Matching",
+                "JOB_SEARCH": "Tìm kiếm và lọc việc làm",
+                "JOB_NOTIFICATION": "Thông báo việc làm",
+                "WEBSITE_UI_UX": "Giao diện / Trải nghiệm web",
+                "OTHER": "Khác",
+            }
+            for fb in feedbacks:
+                if fb.id not in existing_feedback_ids:
+                    topic_str = fb.topic.value if hasattr(fb.topic, "value") else str(fb.topic)
+                    topic_label = _topic_labels.get(topic_str, topic_str)
+                    title = f"Góp ý sản phẩm: {topic_label}"
+                    sender_label = fb.user.full_name if fb.user and fb.user.full_name else "Khách vãng lai"
+                    message = f"{sender_label} ({fb.rating}⭐): {fb.content[:500]}"
+                    read_at = fb.updated_at if fb.status != FeedbackStatus.NEW else None
+                    new_notifications.append(
+                        Notification(
+                            id=uuid.uuid4(),
+                            user_id=admin_user.id,
+                            type=NotificationType.FEEDBACK_RECEIVED,
+                            title=title[:200],
+                            message=message[:2000],
+                            target_type=NotificationTargetType.FEEDBACK,
+                            target_id=fb.id,
+                            read_at=read_at,
+                            created_at=fb.created_at,
+                        )
+                    )
+
+            if new_notifications:
+                self.db.add_all(new_notifications)
+                self.db.commit()
+        except Exception:
+            self.db.rollback()
+
     def list_notifications(
         self,
         current_user: User,
@@ -108,6 +184,7 @@ class NotificationService:
         page_size: int,
         unread_only: bool,
     ) -> NotificationListResponse:
+        self._sync_admin_feedback_notifications(current_user)
         rows, total = self.repository.list_by_user(
             current_user.id,
             page=page,
@@ -123,6 +200,7 @@ class NotificationService:
         )
 
     def unread_count(self, current_user: User) -> NotificationUnreadCountResponse:
+        self._sync_admin_feedback_notifications(current_user)
         return NotificationUnreadCountResponse(
             unread_count=self.repository.count_unread(current_user.id)
         )

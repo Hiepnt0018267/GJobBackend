@@ -40,6 +40,8 @@ class JobLevel(str, enum.Enum):
     SENIOR = "SENIOR"
     LEAD = "LEAD"
     MANAGER = "MANAGER"
+    DIRECTOR = "DIRECTOR"
+    EXECUTIVE = "EXECUTIVE"
 
 
 class ExperienceRequirement(str, enum.Enum):
@@ -121,6 +123,18 @@ class Job(Base):
     )
     industry: Mapped[Optional[Industry]] = mapped_column(
         Enum(Industry, name="industry"), nullable=True, index=True
+    )
+    industry_group_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("cv_industry_groups.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
+    job_position_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("cv_job_positions.id", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
     )
     vacancies: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     requirements: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.application import JobApplication, JobApplicationStatus
 from app.models.cv import CV
+from app.models.cv_presentation import CVPresentation
 from app.models.job import Job
 from app.models.user import User
 
@@ -20,7 +21,9 @@ class AdminApplicationRepository:
         return (
             joinedload(JobApplication.candidate),
             joinedload(JobApplication.job),
-            joinedload(JobApplication.cv).joinedload(CV.template),
+            joinedload(JobApplication.cv)
+            .joinedload(CV.presentation)
+            .joinedload(CVPresentation.template),
         )
 
     def list_applications(

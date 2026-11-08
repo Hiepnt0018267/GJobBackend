@@ -12,6 +12,8 @@ from app.models.admin_audit_log import AdminAuditLog
 from app.models.application import JobApplication, JobApplicationStatus
 from app.models.application_status_history import ApplicationStatusHistory
 from app.models.cv import CV
+from app.models.cv_presentation import CVPresentation
+from app.models.cv_template import CVTemplate
 from app.models.job import Job, JobStatus
 from app.models.user import User, UserRole
 from app.services.admin_job_service import AdminJobService
@@ -19,7 +21,7 @@ from app.services.candidate_application_service import CandidateApplicationServi
 
 
 client = TestClient(app)
-MODERN_TEMPLATE_ID = uuid.UUID("10000000-0000-0000-0000-000000000001")
+MODERN_TEMPLATE_ID = uuid.UUID("20000000-0000-0000-0000-000000000001")
 
 
 def _user(role: UserRole, name: str) -> User:
@@ -76,11 +78,16 @@ def _job(*, recruiter_id: uuid.UUID | None, status: JobStatus) -> Job:
 def _cv(candidate_id: uuid.UUID) -> CV:
     db = SessionLocal()
     try:
+        template = db.query(CVTemplate).filter(CVTemplate.id == MODERN_TEMPLATE_ID).one()
         cv = CV(
             candidate_id=candidate_id,
-            template_id=MODERN_TEMPLATE_ID,
             title="Database growth CV",
             personal_info={"full_name": "Candidate"},
+            presentation=CVPresentation(
+                template_id=MODERN_TEMPLATE_ID,
+                template_config_snapshot=dict(template.theme_config),
+                candidate_overrides={},
+            ),
         )
         db.add(cv)
         db.commit()
@@ -150,9 +157,10 @@ def test_admin_mutations_write_safe_audit_logs() -> None:
         "/api/v1/admin/cv-templates",
         headers=headers,
         json={
+            "code": f"DATABASE_GROWTH_{uuid.uuid4().hex[:12].upper()}",
             "name": f"Database growth {uuid.uuid4().hex}",
             "description": "Audit regression",
-            "layout_key": "MODERN",
+            "layout_key": "SIMPLE_SINGLE_COLUMN",
             "is_active": True,
             "is_featured": False,
             "sort_order": 999,

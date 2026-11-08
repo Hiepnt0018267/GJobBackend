@@ -15,7 +15,7 @@ from auth_helpers import mark_email_verified
 client = TestClient(app)
 BASE = "/api/v1/candidate/cvs"
 TEMPLATE_CATALOG = "/api/v1/cv-templates"
-MODERN_TEMPLATE_ID = "10000000-0000-0000-0000-000000000001"
+MODERN_TEMPLATE_ID = "20000000-0000-0000-0000-000000000001"
 
 
 def _token(role: str = "CANDIDATE") -> str:
@@ -146,7 +146,7 @@ def test_list_detail_and_idor_protection():
     assert client.get(BASE, headers=_headers(owner)).json()["total"] == 1
     detail = client.get(f"{BASE}/{created['id']}", headers=_headers(owner))
     assert detail.status_code == 200 and detail.json()["skills"][0]["name"] == "Python"
-    assert detail.json()["template"]["layout_key"] == "MODERN"
+    assert detail.json()["template"]["layout_key"] == "SIMPLE_SINGLE_COLUMN"
     assert client.get(f"{BASE}/{created['id']}", headers=_headers(other)).status_code == 404
     assert client.patch(f"{BASE}/{created['id']}", json={"title": "Nope"}, headers=_headers(other)).status_code == 404
     assert client.delete(f"{BASE}/{created['id']}", headers=_headers(other)).status_code == 404
@@ -198,9 +198,29 @@ def test_public_template_catalog_returns_seeded_active_templates_in_order():
     response = client.get(TEMPLATE_CATALOG)
     assert response.status_code == 200, response.text
     items = response.json()["items"]
-    assert {item["layout_key"] for item in items}.issuperset({"MODERN", "CLASSIC", "MINIMAL"})
+    assert {item["layout_key"] for item in items}.issuperset({"SIMPLE_SINGLE_COLUMN", "PROFESSIONAL_SIDEBAR"})
     assert {item["name"] for item in items}.issuperset({"Modern", "Classic", "Minimal"})
-    assert all("id" in item and "is_featured" in item and "sort_order" in item for item in items)
+    assert all(
+        "id" in item
+        and "is_featured" in item
+        and "sort_order" in item
+        and item["ats_status"] in {"ATS_FRIENDLY", "ATS_CAUTION", "NOT_ATS_FRIENDLY", "UNREVIEWED"}
+        and item["qualification_version"] == "ats-v1"
+        for item in items
+    )
+
+
+def test_public_template_catalog_filters_by_renderer_ats_qualification():
+    friendly = client.get(TEMPLATE_CATALOG, params={"ats_status": "ATS_FRIENDLY"})
+    assert friendly.status_code == 200, friendly.text
+    assert friendly.json()["items"]
+    assert {item["ats_status"] for item in friendly.json()["items"]} == {"ATS_FRIENDLY"}
+
+    caution = client.get(TEMPLATE_CATALOG, params={"ats_status": "ATS_CAUTION"})
+    assert caution.status_code == 200, caution.text
+    assert {item["ats_status"] for item in caution.json()["items"]}.issubset({"ATS_CAUTION"})
+
+    assert client.get(TEMPLATE_CATALOG, params={"ats_status": "FRIENDLY"}).status_code == 422
 
 
 def test_public_template_catalog_prioritizes_featured_templates_then_sort_order():
@@ -213,7 +233,7 @@ def test_public_template_catalog_prioritizes_featured_templates_then_sort_order(
         featured_later = CVTemplate(
             id=uuid.uuid4(),
             name=featured_later_name,
-            layout_key=CVTemplateLayoutKey.MODERN,
+            layout_key=CVTemplateLayoutKey.SIMPLE_SINGLE_COLUMN,
             is_active=True,
             is_featured=True,
             sort_order=20,
@@ -221,7 +241,7 @@ def test_public_template_catalog_prioritizes_featured_templates_then_sort_order(
         featured_first = CVTemplate(
             id=uuid.uuid4(),
             name=featured_first_name,
-            layout_key=CVTemplateLayoutKey.CLASSIC,
+            layout_key=CVTemplateLayoutKey.PROFESSIONAL_SIDEBAR,
             is_active=True,
             is_featured=True,
             sort_order=10,
@@ -229,7 +249,7 @@ def test_public_template_catalog_prioritizes_featured_templates_then_sort_order(
         regular = CVTemplate(
             id=uuid.uuid4(),
             name=regular_name,
-            layout_key=CVTemplateLayoutKey.MINIMAL,
+            layout_key=CVTemplateLayoutKey.CREATIVE_DARK_COLUMNS,
             is_active=True,
             is_featured=False,
             sort_order=0,
@@ -254,7 +274,7 @@ def test_candidate_can_change_to_an_active_template_without_changing_cv_content(
         headers=_headers(token),
     )
     assert updated.status_code == 200, updated.text
-    assert updated.json()["template"]["layout_key"] == "CLASSIC"
+    assert updated.json()["template"]["layout_key"] == "PROFESSIONAL_SIDEBAR"
     assert updated.json()["experiences"] == original_content
 
 
@@ -266,7 +286,7 @@ def test_inactive_or_unknown_templates_are_rejected_and_hidden_from_catalog():
             CVTemplate(
                 id=inactive_id,
                 name="Inactive test template",
-                layout_key=CVTemplateLayoutKey.MODERN,
+                layout_key=CVTemplateLayoutKey.SIMPLE_SINGLE_COLUMN,
                 is_active=False,
                 sort_order=0,
             )
@@ -297,7 +317,7 @@ def test_cv_using_a_later_inactive_template_remains_readable():
             CVTemplate(
                 id=template_id,
                 name="Template retained by existing CV",
-                layout_key=CVTemplateLayoutKey.MINIMAL,
+                layout_key=CVTemplateLayoutKey.CREATIVE_DARK_COLUMNS,
                 is_active=True,
                 sort_order=99,
             )
@@ -318,7 +338,13 @@ def test_cv_using_a_later_inactive_template_remains_readable():
 
         assert client.get(f"{BASE}/{created['id']}", headers=_headers(token)).status_code == 200
         assert str(template_id) not in [item["id"] for item in client.get(TEMPLATE_CATALOG).json()["items"]]
-        assert client.patch(f"{BASE}/{created['id']}", json={"template_id": str(template_id)}, headers=_headers(token)).status_code == 422
+        same_template = client.patch(
+            f"{BASE}/{created['id']}",
+            json={"template_id": str(template_id)},
+            headers=_headers(token),
+        )
+        assert same_template.status_code == 200
+        assert same_template.json()["presentation"]["presentation_version"] == created["presentation"]["presentation_version"]
     finally:
         db = SessionLocal()
         try:

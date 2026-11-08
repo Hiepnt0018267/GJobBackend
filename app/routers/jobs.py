@@ -1,4 +1,4 @@
-﻿"""
+"""
 Job router — public endpoints (Task 04).
 No authentication required for listing or detail.
 Query parameters are declared via FastAPI Query() for proper 422 handling.
@@ -36,8 +36,14 @@ def list_jobs(
     keyword: Optional[str] = Query(None, include_in_schema=False, description="Deprecated alias for search"),
     location: Optional[str] = Query(None, description="Partial match on location"),
     employment_type: Optional[EmploymentType] = Query(None),
-    experience_level: Optional[ExperienceLevel] = Query(None),
+    experience_level: Optional[ExperienceLevel] = Query(
+        None,
+        deprecated=True,
+        description="Deprecated legacy filter. Use 'level' and 'experience_requirement' instead.",
+    ),
     industry: Optional[Industry] = Query(None),
+    industry_group: Optional[str] = Query(None, description="Industry group taxonomy stable code"),
+    job_position: Optional[str] = Query(None, description="Job position taxonomy stable code"),
     experience_requirement: Optional[ExperienceRequirement] = Query(None),
     level: Optional[JobLevel] = Query(None),
     work_mode: Optional[WorkMode] = Query(None),
@@ -70,6 +76,8 @@ def list_jobs(
         employment_type=employment_type,
         experience_level=experience_level,
         industry=industry,
+        industry_group=industry_group,
+        job_position=job_position,
         experience_requirement=experience_requirement,
         level=level,
         work_mode=work_mode,
