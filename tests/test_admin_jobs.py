@@ -20,7 +20,7 @@ client = TestClient(app)
 ADMIN_JOBS_BASE = "/api/v1/admin/jobs"
 PUBLIC_JOBS_BASE = "/api/v1/jobs"
 CV_BASE = "/api/v1/candidate/cvs"
-MODERN_TEMPLATE_ID = "10000000-0000-0000-0000-000000000001"
+MODERN_TEMPLATE_ID = "20000000-0000-0000-0000-000000000001"
 
 
 def _headers(token: str) -> dict[str, str]:

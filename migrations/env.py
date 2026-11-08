@@ -1,4 +1,4 @@
-﻿from logging.config import fileConfig
+from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
 
@@ -14,6 +14,7 @@ import app.models.user  # noqa: F401 -- registers User table with Base.metadata
 import app.models.job   # noqa: F401 -- registers Job table with Base.metadata
 import app.models.recruiter_profile  # noqa: F401 -- registers RecruiterProfile table
 import app.models.cv  # noqa: F401 -- registers CV table
+import app.models.cv_presentation  # noqa: F401 -- registers Builder presentation table
 import app.models.cv_extraction  # noqa: F401 -- registers CV extraction attempts
 import app.models.cv_template  # noqa: F401 -- registers CVTemplate table
 import app.models.application  # noqa: F401 -- registers JobApplication table
@@ -25,6 +26,8 @@ import app.models.notification  # noqa: F401 -- registers shared notifications
 import app.models.subscription  # noqa: F401 -- registers subscription catalog and history
 import app.models.payment  # noqa: F401 -- registers payment orders and provider transactions
 import app.models.auth_token  # noqa: F401 -- registers email verification/reset tokens
+import app.models.candidate_company_follow  # noqa: F401 -- registers candidate company follows
+import app.models.feedback  # noqa: F401 -- registers user_feedbacks table
 
 # â”€â”€ Alembic Config â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 config = context.config

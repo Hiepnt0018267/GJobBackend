@@ -17,6 +17,21 @@ from app.models.job import (
 
 # ── Response schemas ──────────────────────────────────────────────────────────
 
+class JobTaxonomyReferenceResponse(BaseModel):
+    """Read-only label for taxonomy referenced by a job.
+
+    Unlike the active catalog endpoint, this projection intentionally keeps
+    inactive records visible so legacy jobs remain understandable and editable.
+    """
+
+    id: uuid.UUID
+    code: str
+    display_name: str
+    is_active: bool
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class JobResponse(BaseModel):
     """Full job detail response — never leaks recruiter sensitive data."""
     id: uuid.UUID
@@ -28,11 +43,19 @@ class JobResponse(BaseModel):
     salary_min: Optional[int]
     salary_max: Optional[int]
     employment_type: Optional[EmploymentType]
-    experience_level: Optional[ExperienceLevel]
+    experience_level: Optional[ExperienceLevel] = Field(
+        default=None,
+        deprecated=True,
+        description="Deprecated legacy field. Use level and experience_requirement instead.",
+    )
     level: Optional[JobLevel]
     experience_requirement: Optional[ExperienceRequirement]
     work_mode: Optional[WorkMode]
     industry: Optional[Industry]
+    industry_group_id: Optional[uuid.UUID]
+    job_position_id: Optional[uuid.UUID]
+    industry_group_taxonomy: Optional[JobTaxonomyReferenceResponse] = None
+    job_position_taxonomy: Optional[JobTaxonomyReferenceResponse] = None
     vacancies: int
     salary_type: Optional[SalaryType]
     salary_fixed: Optional[int]
@@ -49,6 +72,7 @@ class JobResponse(BaseModel):
 
 class PublicCompanySummary(BaseModel):
     """Company information that is safe to expose on a public job detail."""
+    id: uuid.UUID
     name: str
     logo_url: Optional[str] = None
     description: Optional[str] = None
@@ -98,6 +122,8 @@ class _JobFields(BaseModel):
     experience_requirement: Optional[ExperienceRequirement] = None
     work_mode: Optional[WorkMode] = None
     industry: Optional[Industry] = None
+    industry_group_id: Optional[uuid.UUID] = None
+    job_position_id: Optional[uuid.UUID] = None
     vacancies: int = Field(ge=1)
     salary_type: SalaryType
     salary_min: Optional[int] = Field(default=None, ge=0)
@@ -143,6 +169,8 @@ class JobUpdateRequest(BaseModel):
     experience_requirement: Optional[ExperienceRequirement] = None
     work_mode: Optional[WorkMode] = None
     industry: Optional[Industry] = None
+    industry_group_id: Optional[uuid.UUID] = None
+    job_position_id: Optional[uuid.UUID] = None
     vacancies: Optional[int] = Field(default=None, ge=1)
     salary_type: Optional[SalaryType] = None
     salary_min: Optional[int] = Field(default=None, ge=0)

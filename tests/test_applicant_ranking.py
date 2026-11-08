@@ -224,7 +224,8 @@ def test_cv_and_job_router_hooks_are_one_entity_after_success(monkeypatch):
     class CVServiceFake:
         def __init__(self, db): pass
         def create_cv(self, *args): return entity
-        def update_cv(self, *args): return entity
+        def update_cv_with_lifecycle(self, *args):
+            return NS(cv=entity, matching_changed=True)
     class JobServiceFake:
         def __init__(self, db): pass
         def create_job(self, *args): return entity

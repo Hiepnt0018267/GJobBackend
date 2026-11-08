@@ -4,7 +4,11 @@ from app.ai.ollama_provider import OllamaProvider
 from app.ai.exceptions import AIConfigurationError
 from app.core.config import settings
 
-def create_ai_provider() -> AIProvider:
+def create_ai_provider(
+    *,
+    ollama_num_predict: int | None = None,
+    timeout_seconds: float | None = None,
+) -> AIProvider:
     provider_name = (settings.ai_provider or "").lower().strip()
 
     if provider_name == "gemini":
@@ -14,7 +18,7 @@ def create_ai_provider() -> AIProvider:
         return GeminiProvider(
             api_key=settings.gemini_api_key,
             model=settings.gemini_model,
-            timeout=settings.ai_timeout_seconds,
+            timeout=timeout_seconds or settings.ai_timeout_seconds,
             max_retries=settings.ai_max_retries,
         )
 
@@ -22,9 +26,13 @@ def create_ai_provider() -> AIProvider:
         return OllamaProvider(
             base_url=settings.ollama_base_url,
             model=settings.ollama_llm_model,
-            timeout_seconds=settings.ollama_llm_timeout_seconds,
+            timeout_seconds=timeout_seconds or settings.ollama_llm_timeout_seconds,
             num_ctx=settings.ollama_llm_num_ctx,
-            num_predict=settings.ollama_llm_num_predict,
+            num_predict=(
+                ollama_num_predict
+                if ollama_num_predict is not None
+                else settings.ollama_llm_num_predict
+            ),
             safety_margin=settings.ollama_llm_safety_margin,
         )
 

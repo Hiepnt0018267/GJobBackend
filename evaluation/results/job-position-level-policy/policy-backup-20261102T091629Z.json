@@ -1,0 +1,1012 @@
+[
+  {
+    "id": "14138d51-cabc-5722-a511-e3642f9a2d9a",
+    "code": "ACCOUNTANT",
+    "display_name": "Kế toán tổng hợp",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "680ae494-f496-5e3e-a7e9-21ea28281bbc",
+    "code": "ADMIN_STAFF",
+    "display_name": "Nhân viên Hành chính nhân sự (HR Admin)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "a4030b4d-d813-5d1d-93b7-29529e800b88",
+    "code": "AUDITOR",
+    "display_name": "Trợ lý kiểm toán / Kiểm toán viên (Internal / External Auditor)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "2499ea97-2180-5fcb-bdd6-8f1f3b400f09",
+    "code": "AUTOMATION_ENGINEER",
+    "display_name": "Kỹ sư Tự động hóa / Kỹ sư Điện - Điện tử",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "e002deb9-f03f-5311-9e08-0bb09b9aca38",
+    "code": "BACKEND_DEVELOPER",
+    "display_name": "Backend Developer",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "6f8828e6-3dd5-5ed4-8d19-9b487b8f8de1",
+    "code": "BUSINESS_ANALYST",
+    "display_name": "Business Analyst (BA)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "256a1d0b-3550-519d-9e5e-340c1a8cd3c0",
+    "code": "BUSINESS_DEVELOPMENT",
+    "display_name": "Phát triển kinh doanh (Business Development - BDM / BDE)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "febe9bd6-2f77-5068-a8c6-9b061f443518",
+    "code": "COMPENSATION_BENEFITS",
+    "display_name": "Chuyên viên C&B (Lương & Phúc lợi)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "bfdcf748-6527-5134-8bdd-951cbc3a04ce",
+    "code": "CONTENT_MARKETING",
+    "display_name": "Content Creator / Content Marketing / Copywriter",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "75e24e22-e2ce-51a0-bb39-eda057b3b2bb",
+    "code": "CUSTOMER_SERVICE",
+    "display_name": "Nhân viên Chăm sóc khách hàng (Customer Service - CS)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "44cc975f-1ab9-51ba-a47a-30ec521658d8",
+    "code": "DATA_ANALYST",
+    "display_name": "Data Analyst / Data Scientist",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "0075b6bc-8279-5023-94c7-a20994b39b90",
+    "code": "DIGITAL_MARKETING",
+    "display_name": "Digital Marketing Executive",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "2d3269ff-c75c-581b-bcbc-0ed9a8e48df5",
+    "code": "ELECTRICAL_ENGINEER",
+    "display_name": "Kỹ sư Hạ tầng mạng / Kỹ thuật viễn thông",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "f434f93c-bd72-5070-83ca-173090317b96",
+    "code": "FINANCIAL_ANALYST",
+    "display_name": "Chuyên viên Phân tích tài chính (Financial Analyst)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "443eeb33-3e0a-5eec-a8d9-343b2cd8c0de",
+    "code": "FRONTEND_DEVELOPER",
+    "display_name": "Frontend Developer",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "a163f6c8-9be0-5815-8e4c-944b053fb47b",
+    "code": "FULLSTACK_DEVELOPER",
+    "display_name": "Fullstack Developer",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "40995258-6975-542d-a5e0-e081d69981ce",
+    "code": "GRAPHIC_DESIGNER",
+    "display_name": "Graphic Designer (Thiết kế đồ họa)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "ed0a0a4f-cebc-5e16-99aa-6e521ad172f4",
+    "code": "HR_GENERALIST",
+    "display_name": "Nhân sự tổng hợp (HR Generalist)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "81dade61-c142-48c0-887c-ad14ed2ea1f6",
+    "code": "HTHTH",
+    "display_name": "ththth",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "2b285c8e-f7a5-5d74-8490-bce40d20de19",
+    "code": "LOGISTICS_STAFF",
+    "display_name": "Nhân viên Chứng từ xuất nhập khẩu (Import-Export Staff)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "5b62d57a-33c9-556b-8b5f-a49087c3cdf9",
+    "code": "MECHANICAL_ENGINEER",
+    "display_name": "Kỹ sư cơ khí chế tạo máy",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "6e3d56e6-a95b-5fcb-847f-491a3114d072",
+    "code": "PURCHASING",
+    "display_name": "Nhân viên Thu mua (Purchasing / Procurement Executive)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "e344dad7-6b4b-5b6a-be41-a358f9065258",
+    "code": "QA_ENGINEER",
+    "display_name": "Tester / QA / QC Engineer (Kiểm thử phần mềm)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "e48ed2eb-d009-589e-b521-48d73d8102b3",
+    "code": "RECRUITER",
+    "display_name": "Chuyên viên Tuyển dụng (Recruiter / Talent Acquisition)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "0cdda1fc-a512-5c9a-8d05-cdd59b35212e",
+    "code": "ROLE_G01_P02",
+    "display_name": "Nhân viên bán hàng / Bán lẻ",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "f80d384c-ca94-5437-a150-8880e8c2f38f",
+    "code": "ROLE_G01_P04",
+    "display_name": "Nhân viên tư vấn (Sales Consultant)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "2954b126-129c-52a8-a303-b82b6f2f3c62",
+    "code": "ROLE_G01_P05",
+    "display_name": "Sales Admin / Sales Support / Sales Associate",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "34a1220a-d9d3-55d6-89ef-2d6f7111cd37",
+    "code": "ROLE_G01_P07",
+    "display_name": "Quản lý kinh doanh (Sales Manager / Sales Leader)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "fbc37f00-a389-5542-8092-472d5278d485",
+    "code": "ROLE_G01_P08",
+    "display_name": "Giám đốc kinh doanh (Sales Director)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "e5ddd0f0-a67a-5c8f-9a7d-278ad11670f8",
+    "code": "ROLE_G01_P09",
+    "display_name": "Quản lý khách hàng trọng điểm (Account Manager / Key Account)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "1408c1c2-2fbd-5ebc-827d-9c09566b8628",
+    "code": "ROLE_G01_P10",
+    "display_name": "Kinh doanh quốc tế (International Sales)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "7418912a-8b96-5b9b-9062-6a1ebef84ada",
+    "code": "ROLE_G01_P11",
+    "display_name": "Kỹ sư bán hàng (Sales Engineer)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "a0c098d5-d31f-5d4a-a88a-86e124dce70e",
+    "code": "ROLE_G01_P12",
+    "display_name": "Sales Bất động sản / Sales Bảo hiểm",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "4a8eb70d-e6d0-594a-baa7-e74cfa5b3068",
+    "code": "ROLE_G02_P01",
+    "display_name": "Chuyên viên Marketing tổng hợp (Marketing Executive)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "d2baaf26-3914-576f-8e24-97474e3e497f",
+    "code": "ROLE_G02_P04",
+    "display_name": "Nhân viên chạy Ads (Performance Marketing / Paid Ads)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "d105f2e3-aec3-54d2-97e3-9c061ef46a80",
+    "code": "ROLE_G02_P07",
+    "display_name": "Quản trị thương hiệu (Brand Marketing / Brand Manager)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "3506f27a-e095-56bd-bda1-a7becaf961aa",
+    "code": "ROLE_G02_P08",
+    "display_name": "Quan hệ công chúng (PR Executive)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "0e81af60-6886-51f7-ab8f-5ad42ea3886e",
+    "code": "ROLE_G02_P09",
+    "display_name": "Tổ chức sự kiện (Event Executive / Event Marketing)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "741302a6-9e77-50f4-8b29-b0e08cb0afad",
+    "code": "ROLE_G02_P10",
+    "display_name": "Nghiên cứu thị trường (Market Research)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "d0e66549-2fed-5882-9863-e6c25f2c4262",
+    "code": "ROLE_G02_P11",
+    "display_name": "Marketing Manager / Marketing Leader",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "c312bdce-49a6-5bb9-a3aa-ce857241a4d8",
+    "code": "ROLE_G03_P04",
+    "display_name": "Mobile Developer (Android / iOS / Flutter)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "82659db5-4153-5655-9a63-41eb2a65494b",
+    "code": "ROLE_G03_P07",
+    "display_name": "Data Engineer",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "25571652-987d-5e85-b580-b6737f4b6b56",
+    "code": "ROLE_G03_P08",
+    "display_name": "AI / Machine Learning Engineer",
+    "allowed_levels": [
+      "INTERN",
+      "JUNIOR",
+      "STAFF",
+      "SENIOR",
+      "LEAD",
+      "MANAGER",
+      "DIRECTOR",
+      "EXECUTIVE"
+    ],
+    "default_level": null
+  },
+  {
+    "id": "40aaf427-219f-5c1f-85aa-4097fc331445",
+    "code": "ROLE_G03_P09",
+    "display_name": "DevOps Engineer / System Engineer",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "d591c162-adca-5494-8da8-7a68b9b1c7a8",
+    "code": "ROLE_G03_P11",
+    "display_name": "Product Manager / Project Manager (PM)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "ed2b1c1e-f67e-511f-8744-bb62b52cc84a",
+    "code": "ROLE_G03_P12",
+    "display_name": "IT Helpdesk / IT Support / Quản trị hệ thống",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "b64ed0b1-f746-5b2e-a434-472f7ab820e5",
+    "code": "ROLE_G03_P13",
+    "display_name": "Chuyên viên An toàn thông tin (Cybersecurity / IT Security)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "bd02323c-1670-53fd-825b-6f6c9ecbe041",
+    "code": "ROLE_G03_P14",
+    "display_name": "Lập trình nhúng (Embedded Software Engineer)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "e3d1e0c8-651b-5bdd-aae3-7d2f3b4c45e9",
+    "code": "ROLE_G04_P05",
+    "display_name": "Đối tác nhân sự chiến lược (HR Business Partner - HRBP)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "b2304921-2797-5fc3-b17f-8a8facc6bc3b",
+    "code": "ROLE_G04_P06",
+    "display_name": "Chuyên viên Đào tạo & Phát triển (L&D Specialist)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "900ada96-5532-5f8a-89cf-68ee50e129fa",
+    "code": "ROLE_G04_P07",
+    "display_name": "Truyền thông nội bộ (Internal Communications)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "f986d378-b0aa-5c82-af7c-2057f3b34c01",
+    "code": "ROLE_G04_P08",
+    "display_name": "Nhân viên Pháp chế (Legal Executive)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "7ab25fa4-0c1d-55d9-b585-f74acb755395",
+    "code": "ROLE_G04_P09",
+    "display_name": "Trợ lý / Thư ký ban giám đốc",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "a9c9f321-dd2f-5a38-8e3a-509506dcfa32",
+    "code": "ROLE_G04_P10",
+    "display_name": "Lễ tân văn phòng / Lễ tân hành chính",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "423a563b-71d6-5569-a134-adabb879f87c",
+    "code": "ROLE_G04_P11",
+    "display_name": "Trưởng phòng Nhân sự (HR Manager)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "78f8cef2-6fa7-5e02-919d-6314a3ee6159",
+    "code": "ROLE_G05_P02",
+    "display_name": "Kế toán thuế",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "e5d49aa4-4b40-541c-b08b-f6d01729f4a1",
+    "code": "ROLE_G05_P03",
+    "display_name": "Kế toán nội bộ",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "e9f288ca-a078-5455-82cf-49370da71b40",
+    "code": "ROLE_G05_P04",
+    "display_name": "Kế toán công nợ",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "d17ad54b-6c18-59f0-a206-1b15f621705b",
+    "code": "ROLE_G05_P05",
+    "display_name": "Kế toán kho / Kế toán vật tư",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "47020395-5f70-592f-a4aa-b0cf22c777be",
+    "code": "ROLE_G05_P06",
+    "display_name": "Kế toán bán hàng / Kế toán thanh toán",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "cae6755a-f7b7-5d3a-9adb-c68df508f42f",
+    "code": "ROLE_G05_P07",
+    "display_name": "Kế toán trưởng (Chief Accountant)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "0eb2a0e0-8001-5e25-98bb-0b501cbbcfbf",
+    "code": "ROLE_G06_P01",
+    "display_name": "Chuyên viên Quan hệ khách hàng cá nhân (Retail RM)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "eb51c679-9b3c-5ee4-82ab-4663960e01d0",
+    "code": "ROLE_G06_P02",
+    "display_name": "Chuyên viên Quan hệ khách hàng doanh nghiệp (Corporate RM)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "c70c1825-e50c-5d55-b2cd-30dbe2789a5a",
+    "code": "ROLE_G06_P03",
+    "display_name": "Giao dịch viên ngân hàng (Teller)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "740f74c9-872e-5fd1-b64b-075eb98c2723",
+    "code": "ROLE_G06_P04",
+    "display_name": "Chuyên viên Thẩm định tín dụng / Quản lý rủi ro",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "11569e0d-9c48-59aa-9b5c-9186fd293d19",
+    "code": "ROLE_G06_P06",
+    "display_name": "Môi giới chứng khoán (Broker)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "043624b8-2ca5-5b74-8df4-f68eb85d07d0",
+    "code": "ROLE_G06_P07",
+    "display_name": "Chuyên viên tư vấn bảo hiểm (Insurance Consultant)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "7ebdac29-7986-5e36-8b2f-3b4f547b6e79",
+    "code": "ROLE_G07_P02",
+    "display_name": "Nhân viên Tổng đài / Call Center",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "8fccd7e1-4a80-5ebb-b113-9d28690270c9",
+    "code": "ROLE_G07_P03",
+    "display_name": "Nhân viên Trực page / Tư vấn trực tuyến qua chat",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "0f609a0b-b305-5343-ac6f-9c3644e57484",
+    "code": "ROLE_G07_P04",
+    "display_name": "Chuyên viên Giám sát chất lượng dịch vụ (CS QA/QC)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "a49b8604-3a50-588f-a34d-d39c9ca79386",
+    "code": "ROLE_G07_P05",
+    "display_name": "Chuyên viên Vận hành đơn hàng / Điều phối vận hành",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "c6e5f98a-aba6-59ab-8e26-4a0ffa962b64",
+    "code": "ROLE_G08_P03",
+    "display_name": "Nhân viên Kho / Thủ kho",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "948f1f9b-eebe-58c5-ad1e-1b51b7af8074",
+    "code": "ROLE_G08_P05",
+    "display_name": "Nhân viên Logistics Sales",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "6a6742d4-5b06-51dc-b5ce-d94d61622248",
+    "code": "ROLE_G08_P06",
+    "display_name": "Quản lý kho / Logistics Manager",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "833c6b26-6a59-5cb9-83ff-fdaf443d33e4",
+    "code": "ROLE_G09_P03",
+    "display_name": "Video Editor / Motion Graphic / Dựng phim",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "3c5fe15b-58b5-5a2b-a269-5e4e27273599",
+    "code": "ROLE_G09_P04",
+    "display_name": "Photographer / Thợ chụp ảnh",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "4d461e5a-438b-5568-aeae-28c8b625cc9e",
+    "code": "ROLE_G09_P05",
+    "display_name": "Thiết kế 3D / Diễn họa nội thất",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "d04a5125-c4ac-5959-ab44-32e2875cc3c6",
+    "code": "ROLE_G09_P06",
+    "display_name": "Thiết kế thời trang",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "ac723ca9-5312-550e-a0f7-0de34daef7ec",
+    "code": "ROLE_G10_P01",
+    "display_name": "Kỹ sư xây dựng (Hiện trường / Giám sát thi công)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "ca98d621-b10e-55a6-8ca5-beffe3559a22",
+    "code": "ROLE_G10_P02",
+    "display_name": "Kỹ sư QS (Quantity Surveyor - Dự toán xây dựng)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "ca2cd8bf-6861-55b8-bda0-4f62bb4b404d",
+    "code": "ROLE_G10_P03",
+    "display_name": "Kỹ sư cơ điện (MEP Engineer)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "a0259ed9-17b0-542c-9c32-b7ffc04356fc",
+    "code": "ROLE_G10_P04",
+    "display_name": "Kiến trúc sư nội ngoại thất",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "c7478f21-bbd5-5fc1-b341-ab46cda137d1",
+    "code": "ROLE_G10_P05",
+    "display_name": "Kỹ sư kết cấu",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "a17cc227-c403-51b5-ba58-a904e2db65be",
+    "code": "ROLE_G10_P06",
+    "display_name": "Chuyên viên Thẩm định dự án bất động sản",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "842f0fde-8924-52de-84d3-8f541487c914",
+    "code": "ROLE_G11_P02",
+    "display_name": "Kỹ sư R&D cơ khí / sản phẩm",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "dea978ab-323b-5adc-82b6-660e66492e7c",
+    "code": "ROLE_G11_P04",
+    "display_name": "Nhân viên Quản lý chất lượng sản xuất (QA/QC Sản xuất)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "256418db-d92c-5b04-bfe1-ff8d84110d89",
+    "code": "ROLE_G11_P05",
+    "display_name": "Kỹ sư An toàn lao động & Môi trường (HSE)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "73f185f2-5530-5796-9fad-7ef682e60933",
+    "code": "ROLE_G11_P06",
+    "display_name": "Kế hoạch sản xuất (Production Planning)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "04f70592-38c0-5e5d-afcf-a0f24e9c5290",
+    "code": "ROLE_G11_P07",
+    "display_name": "Quản đốc / Giám đốc xưởng sản xuất",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "64fdcce9-af0f-57ec-9f47-284b47b649d4",
+    "code": "ROLE_G12_P01",
+    "display_name": "Quản lý nhà hàng / Trợ lý quản lý F&B",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "344ef67c-14b4-503f-bf35-4349f069e300",
+    "code": "ROLE_G12_P02",
+    "display_name": "Bếp trưởng / Bếp chính (Chef / Cook)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "2b06f49f-409f-5046-8aae-d2bbd9451e72",
+    "code": "ROLE_G12_P03",
+    "display_name": "Nhân viên Pha chế (Barista / Bartender)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "4970bfe7-d9bb-5948-966b-c8591f5d0c24",
+    "code": "ROLE_G12_P04",
+    "display_name": "Lễ tân khách sạn / Concierge",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "c94c8828-a802-5d85-a028-03f10220bf34",
+    "code": "ROLE_G12_P05",
+    "display_name": "Quản lý buồng phòng / Nhân viên phòng khách sạn",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "d25f600f-03ee-57ed-bab9-634d279530d7",
+    "code": "ROLE_G12_P06",
+    "display_name": "Hướng dẫn viên du lịch (Tour guide)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "e109930e-5aa0-5b97-bfa2-7ce28770f4e2",
+    "code": "ROLE_G12_P07",
+    "display_name": "Điều hành tour du lịch (Tour Operator)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "8613a4d5-842d-52b3-a9d6-affc08e84fb2",
+    "code": "ROLE_G13_P01",
+    "display_name": "Giáo viên mầm non / tiểu học / THPT",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "6b6f4d58-785d-5e45-9f67-78ef62d2aacb",
+    "code": "ROLE_G13_P02",
+    "display_name": "Giáo viên dạy tiếng Anh (IELTS/TOEIC/Giao tiếp)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "1766b8bf-46b0-5df7-ab73-7b04912b7b8c",
+    "code": "ROLE_G13_P03",
+    "display_name": "Giảng viên / Trợ giảng lớp học (Teaching Assistant)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "5bd09bb2-640a-59b1-b1e8-c9295ef78fe4",
+    "code": "ROLE_G13_P04",
+    "display_name": "Nhân viên Tư vấn tuyển sinh khóa học",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "3826014f-c5d4-59f1-8b9a-f3226956830e",
+    "code": "ROLE_G13_P05",
+    "display_name": "Chuyên viên Nghiên cứu và Phát triển chương trình (Academic R&D)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "b70ffcc5-3789-57c1-a669-ee2ea02cdd09",
+    "code": "ROLE_G14_P01",
+    "display_name": "Trình dược viên (ETC / OTC)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "ef763c03-6e94-518b-90f1-bdb9f5611a5e",
+    "code": "ROLE_G14_P02",
+    "display_name": "Dược sĩ lâm sàng / Dược sĩ đứng quầy bán thuốc",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "4ffd7639-1286-55b6-8787-7f957cbbe2b1",
+    "code": "ROLE_G14_P03",
+    "display_name": "Bác sĩ (Nhi khoa, Đa khoa, Răng Hàm Mặt,...)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "0a69d311-5a3c-58da-bfc7-84fee2e2d9c0",
+    "code": "ROLE_G14_P04",
+    "display_name": "Điều dưỡng viên / Y tá",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "98592718-e283-59be-b096-bc0b324dbdd0",
+    "code": "ROLE_G14_P05",
+    "display_name": "Chuyên viên Nghiên cứu phát triển sản phẩm thuốc / Thực phẩm chức năng",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "74c12aab-996b-519d-a1cf-18ddabd1083d",
+    "code": "ROLE_G14_P06",
+    "display_name": "Kỹ thuật viên xét nghiệm y học",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "c01d7dc5-fb03-57d8-ad59-548d0fc2bdb6",
+    "code": "ROLE_G15_P01",
+    "display_name": "Biên dịch viên tiếng Anh / Phiên dịch viên cabin",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "19f224dc-d070-52d7-824d-0453fb9d5a6c",
+    "code": "ROLE_G15_P02",
+    "display_name": "Biên/Phiên dịch tiếng Trung",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "4bca6284-aab6-59f0-a063-bb3a66047d4c",
+    "code": "ROLE_G15_P03",
+    "display_name": "Biên/Phiên dịch tiếng Nhật (N1, N2)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "df200de9-ef4f-585b-88a9-cc3cdf0d7341",
+    "code": "ROLE_G15_P04",
+    "display_name": "Biên/Phiên dịch tiếng Hàn (Topik 5, 6)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "5543c742-70ad-56e1-bb53-f5bfcdba77b9",
+    "code": "ROLE_G16_P01",
+    "display_name": "Cửa hàng trưởng (Store Manager)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "bf1b20b1-7d43-5110-878e-02844faa7df9",
+    "code": "ROLE_G16_P02",
+    "display_name": "Thu ngân (Cashier)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "c949075f-da92-5b38-b543-b80389534ac1",
+    "code": "ROLE_G16_P03",
+    "display_name": "Nhân viên kiểm kê hàng hóa tại siêu thị",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "9df331a8-d6ce-5d0a-92c2-b873ef2058b8",
+    "code": "ROLE_G16_P04",
+    "display_name": "Chuyên viên tư vấn làm đẹp / Mỹ phẩm / Spa",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "48f535aa-b25f-583f-9f7c-4a221b25131e",
+    "code": "ROLE_G17_P01",
+    "display_name": "Phóng viên / Nhà báo",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "55de6724-044f-5116-beff-6d1cbdc2dbfb",
+    "code": "ROLE_G17_P02",
+    "display_name": "Biên tập viên bản tin / Xuất bản sách",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "0e970d13-2eb8-5677-95e7-3ea92515af66",
+    "code": "ROLE_G17_P03",
+    "display_name": "MC / Dẫn chương trình",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "94751611-944f-57c3-b460-ab81c83d2ebc",
+    "code": "ROLE_G17_P04",
+    "display_name": "Kịch bản viên (Scriptwriter)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "a475d1ea-1c69-5bb5-bc6a-780457cc2343",
+    "code": "ROLE_G18_P01",
+    "display_name": "Kỹ sư môi trường / Xử lý nước thải",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "2bb6c8c9-9d17-5167-bc11-2a87a311fec2",
+    "code": "ROLE_G18_P02",
+    "display_name": "Kỹ sư Năng lượng tái tạo (Điện mặt trời, điện gió)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "18fa9811-9b0b-5ca2-b44e-d165eadfc26d",
+    "code": "ROLE_G18_P03",
+    "display_name": "Kỹ sư Nông nghiệp công nghệ cao / Chăn nuôi / Thú y",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "7a9476f9-e000-5e5b-b2f4-7c2dc2037fef",
+    "code": "ROLE_G19_P01",
+    "display_name": "Chuyên viên Tư vấn du học / Định cư",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "a3a43250-3e24-57ff-9a88-6b1f7a4c1982",
+    "code": "ROLE_G19_P02",
+    "display_name": "Chuyên gia Tư vấn tái cấu trúc doanh nghiệp",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "bd64f9b4-b4ec-5cf2-bd80-1ccfe1a70024",
+    "code": "ROLE_G19_P03",
+    "display_name": "Tư vấn giải pháp phần mềm quản trị (ERP Consultant)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "e300723a-1318-57bf-8334-544687e51d96",
+    "code": "ROLE_G20_P02",
+    "display_name": "Kỹ thuật viên điện lạnh dân dụng & công nghiệp",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "0ca09e77-3a6d-5149-a674-6c4687763bee",
+    "code": "ROLE_G20_P03",
+    "display_name": "Kỹ thuật viên sửa chữa phần cứng / thiết bị điện tử",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "ac71a76f-82e5-5f9c-bfde-edcce96d55a4",
+    "code": "ROLE_G21_P01",
+    "display_name": "Tài xế giao hàng / Shipper",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "1e5a52d7-19b3-5db1-88a4-ba20d0dfc100",
+    "code": "ROLE_G21_P02",
+    "display_name": "Tài xế lái xe tải / Xe nâng / Xe công trình",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "d569e231-a5ab-5059-b3ae-42928adfde91",
+    "code": "ROLE_G21_P03",
+    "display_name": "Công nhân sản xuất / Lắp ráp linh kiện",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "afa49c8f-772c-5083-83b0-b5124cf350ba",
+    "code": "ROLE_G21_P04",
+    "display_name": "Nhân viên phục vụ bàn / Tạp vụ",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "fdef902f-cd95-515b-a828-d76477df076e",
+    "code": "ROLE_G22_P01",
+    "display_name": "Thực tập sinh Công nghệ thông tin (IT Intern)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "bf590f2a-5869-5fe1-ba46-2e615374b0b5",
+    "code": "ROLE_G22_P02",
+    "display_name": "Thực tập sinh Marketing / Content / Design",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "c5e6c256-6a2d-59eb-a5af-cce808689445",
+    "code": "ROLE_G22_P03",
+    "display_name": "Thực tập sinh Kế toán / Kiểm toán",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "416c5635-aba4-5841-893a-26a791a39cd4",
+    "code": "ROLE_G22_P04",
+    "display_name": "Thực tập sinh Nhân sự (HR Intern)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "fc37b4a1-6051-50c9-9e2b-328ef0825a66",
+    "code": "ROLE_G22_P05",
+    "display_name": "Thực tập sinh Xuất nhập khẩu / Logistics",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "36d7aa56-881b-56e6-a07a-16041e5e0df6",
+    "code": "ROLE_G22_P06",
+    "display_name": "Sinh viên mới tốt nghiệp chưa có kinh nghiệm (Fresher)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "6f880adf-1252-5497-b086-048a7aaebf56",
+    "code": "SALES_EXECUTIVE",
+    "display_name": "Nhân viên kinh doanh (Sales Executive)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "7750ef53-fad2-5414-a254-c5f89756fd08",
+    "code": "SEO_SPECIALIST",
+    "display_name": "Chuyên viên SEO (SEO Executive / SEO Leader)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "c527b90e-2706-5c7b-b2a0-c88c29dabd86",
+    "code": "SOCIAL_MEDIA",
+    "display_name": "Social Media Executive / Quản trị mạng xã hội",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "7c525bb1-237a-5787-ab78-6a219fa526a2",
+    "code": "SUPPLY_CHAIN",
+    "display_name": "Nhân viên Điều phối giao nhận / Vận tải (Dispatcher / Logistics Ops)",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "974e679f-d2b9-5443-a2ab-e22040b6bf5c",
+    "code": "TELESALES",
+    "display_name": "Nhân viên Telesales / Bán hàng qua điện thoại",
+    "allowed_levels": [],
+    "default_level": null
+  },
+  {
+    "id": "61678572-4e51-566c-b550-57c09f40e433",
+    "code": "UI_UX_DESIGNER",
+    "display_name": "UI/UX Designer",
+    "allowed_levels": [],
+    "default_level": null
+  }
+]

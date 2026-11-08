@@ -10,6 +10,7 @@ from app.core.security import hash_password
 from app.main import app
 from app.models.application import JobApplication
 from app.models.cv import CV
+from app.models.cv_presentation import CVPresentation
 from app.models.cv_template import CVTemplate
 from app.models.user import User, UserRole
 
@@ -56,9 +57,10 @@ def _admin_token() -> str:
 
 def _create_template(token: str, **overrides) -> dict:
     payload = {
+        "code": f"TASK10E_{uuid.uuid4().hex.upper()}",
         "name": f"__task10e__ Template {uuid.uuid4().hex}",
         "description": "Task 10E catalog test template",
-        "layout_key": "MODERN",
+        "layout_key": "SIMPLE_SINGLE_COLUMN",
         "thumbnail_url": "https://example.com/template.png",
         "is_active": True,
         "is_featured": False,
@@ -72,10 +74,21 @@ def _create_template(token: str, **overrides) -> dict:
 
 VALID_THEME = {
     "primary_color": "#0F766E",
+    "secondary_color": "#134E4A",
     "font_family": "ARIAL",
     "font_scale": "LARGE",
     "section_spacing": "RELAXED",
+    "line_spacing": "RELAXED",
     "heading_style": "UNDERLINE",
+    "default_section_visibility": {
+        "summary": True,
+        "experience": True,
+        "education": True,
+        "skills": True,
+        "projects": False,
+        "certificates": True,
+        "languages": True,
+    },
 }
 
 
@@ -102,7 +115,7 @@ def _cleanup_task_records() -> None:
             db.query(JobApplication).filter(JobApplication.candidate_id.in_(user_ids)).delete(synchronize_session=False)
             db.query(CV).filter(CV.candidate_id.in_(user_ids)).delete(synchronize_session=False)
         if template_ids:
-            db.query(CV).filter(CV.template_id.in_(template_ids)).delete(synchronize_session=False)
+            db.query(CVPresentation).filter(CVPresentation.template_id.in_(template_ids)).delete(synchronize_session=False)
             db.query(CVTemplate).filter(CVTemplate.id.in_(template_ids)).delete(synchronize_session=False)
         if user_ids:
             db.query(User).filter(User.id.in_(user_ids)).delete(synchronize_session=False)
@@ -129,15 +142,39 @@ def test_admin_creates_metadata_for_all_renderer_layouts_and_validates_payload()
     admin_token = _admin_token()
     created = [
         _create_template(admin_token, layout_key=layout_key, name=f"__task10e__ {layout_key} {uuid.uuid4().hex}")
-        for layout_key in ("MODERN", "CLASSIC", "MINIMAL")
+        for layout_key in (
+            "SIMPLE_SINGLE_COLUMN",
+            "PROFESSIONAL_SIDEBAR", "PROFESSIONAL_CLEAN_RIGHT_SIDEBAR",
+            "CREATIVE_DARK_COLUMNS",
+            "FIGMA_A4_PROFILE_TIMELINE", "FIGMA_PURPLE_PROFILE", "FIGMA_CLEAN_SIDEBAR",
+            "FIGMA_MONOCHROME_PORTRAIT", "FIGMA_EDITORIAL_PORTRAIT",
+        )
     ]
-    assert {item["layout_key"] for item in created} == {"MODERN", "CLASSIC", "MINIMAL"}
+    assert {item["layout_key"] for item in created} == {
+        "SIMPLE_SINGLE_COLUMN",
+        "PROFESSIONAL_SIDEBAR", "PROFESSIONAL_CLEAN_RIGHT_SIDEBAR",
+        "CREATIVE_DARK_COLUMNS",
+        "FIGMA_A4_PROFILE_TIMELINE", "FIGMA_PURPLE_PROFILE", "FIGMA_CLEAN_SIDEBAR",
+        "FIGMA_MONOCHROME_PORTRAIT", "FIGMA_EDITORIAL_PORTRAIT",
+    }
     assert all(item["usage_count"] == 0 for item in created)
+    assert all(item["qualification_version"] == "ats-v1" for item in created)
+    assert all(item["ats_status"] in {"ATS_FRIENDLY", "ATS_CAUTION"} for item in created)
 
-    assert client.post(BASE, json={"name": "Bad", "layout_key": "CUSTOM"}, headers=_headers(admin_token)).status_code == 422
+    missing_code = client.post(
+        BASE,
+        json={"name": "Missing code", "layout_key": "SIMPLE_SINGLE_COLUMN"},
+        headers=_headers(admin_token),
+    )
+    assert missing_code.status_code == 422
     assert client.post(
         BASE,
-        json={"name": "Bad URL", "layout_key": "MODERN", "thumbnail_url": "not-a-url"},
+        json={"code": "BAD_CUSTOM_RENDERER", "name": "Bad", "layout_key": "CUSTOM"},
+        headers=_headers(admin_token),
+    ).status_code == 422
+    assert client.post(
+        BASE,
+        json={"code": "BAD_THUMBNAIL_URL", "name": "Bad URL", "layout_key": "SIMPLE_SINGLE_COLUMN", "thumbnail_url": "not-a-url"},
         headers=_headers(admin_token),
     ).status_code == 422
 
@@ -159,12 +196,14 @@ def test_theme_config_is_typed_validated_and_exposed_by_admin_and_public_apis():
         {**VALID_THEME, "font_family": "COMIC_SANS_RANDOM"},
         {**VALID_THEME, "font_scale": "999"},
         {**VALID_THEME, "section_spacing": "12px"},
+        {**VALID_THEME, "line_spacing": "12px"},
         {**VALID_THEME, "heading_style": "<style>"},
+        {**VALID_THEME, "unknown_css": "display:none"},
     ]
     for invalid_theme in invalid_cases:
         response = client.post(
             BASE,
-            json={"name": "Invalid theme", "layout_key": "MODERN", "theme_config": invalid_theme},
+            json={"code": "BAD_THEME_CONFIG", "name": "Invalid theme", "layout_key": "SIMPLE_SINGLE_COLUMN", "theme_config": invalid_theme},
             headers=_headers(admin_token),
         )
         assert response.status_code == 422
@@ -172,30 +211,43 @@ def test_theme_config_is_typed_validated_and_exposed_by_admin_and_public_apis():
 
 def test_existing_templates_receive_layout_defaults_and_used_templates_can_update_theme():
     admin_token = _admin_token()
-    classic = _create_template(admin_token, layout_key="CLASSIC")
-    assert classic["theme_config"] == {
-        "primary_color": "#0F172A",
+    professional = _create_template(admin_token, layout_key="PROFESSIONAL_SIDEBAR")
+    assert professional["theme_config"] == {
+        "primary_color": "#0F766E",
+        "secondary_color": "#134E4A",
         "font_family": "INTER",
         "font_scale": "NORMAL",
         "section_spacing": "NORMAL",
-        "heading_style": "UNDERLINE",
+        "line_spacing": "NORMAL",
+        "heading_style": "SOLID",
+        "default_section_visibility": {
+            "summary": True,
+            "experience": True,
+            "education": True,
+            "skills": True,
+            "projects": True,
+            "certificates": True,
+            "languages": True,
+        },
     }
 
     candidate_token = _token(UserRole.CANDIDATE)
-    cv = _create_cv(candidate_token, classic["id"])
+    cv = _create_cv(candidate_token, professional["id"])
     updated_theme = {**VALID_THEME, "primary_color": "#7C3AED"}
     updated = client.patch(
-        f"{BASE}/{classic['id']}",
+        f"{BASE}/{professional['id']}",
         json={"theme_config": updated_theme},
         headers=_headers(admin_token),
     )
     assert updated.status_code == 200, updated.text
     assert updated.json()["theme_config"] == updated_theme
-    assert updated.json()["layout_key"] == "CLASSIC"
-    assert client.get(f"{CV_BASE}/{cv['id']}", headers=_headers(candidate_token)).json()["template"]["theme_config"] == updated_theme
+    assert updated.json()["layout_key"] == "PROFESSIONAL_SIDEBAR"
+    saved_cv = client.get(f"{CV_BASE}/{cv['id']}", headers=_headers(candidate_token)).json()
+    assert saved_cv["template"]["theme_config"] == updated_theme
+    assert saved_cv["presentation"]["template_config_snapshot"] == professional["theme_config"]
     assert client.post(
         BASE,
-        json={"name": "Invalid feature", "layout_key": "MODERN", "is_active": False, "is_featured": True},
+        json={"code": "BAD_INACTIVE_FEATURE", "name": "Invalid feature", "layout_key": "SIMPLE_SINGLE_COLUMN", "is_active": False, "is_featured": True},
         headers=_headers(admin_token),
     ).status_code == 422
 
@@ -203,9 +255,30 @@ def test_existing_templates_receive_layout_defaults_and_used_templates_can_updat
 def test_admin_lists_all_templates_with_server_side_search_filters_pagination_and_usage_count():
     admin_token = _admin_token()
     marker = uuid.uuid4().hex[:10]
-    first = _create_template(admin_token, name=f"__task10e__ Alpha {marker}", description="Searchable description", sort_order=12)
-    second = _create_template(admin_token, name=f"__task10e__ Beta {marker}", is_featured=True, sort_order=11)
-    inactive = _create_template(admin_token, name=f"__task10e__ Gamma {marker}", is_active=False, sort_order=10)
+    first = _create_template(
+        admin_token,
+        name=f"__task10e__ Alpha {marker}",
+        description="Searchable description",
+        styles=["SIMPLE"],
+        industry_groups=["IT_SOFTWARE"],
+        job_positions=["BACKEND_DEVELOPER"],
+        sort_order=12,
+    )
+    second = _create_template(
+        admin_token,
+        name=f"__task10e__ Beta {marker}",
+        layout_key="PROFESSIONAL_SIDEBAR",
+        styles=["PROFESSIONAL"],
+        is_featured=True,
+        sort_order=11,
+    )
+    inactive = _create_template(
+        admin_token,
+        name=f"__task10e__ Gamma {marker}",
+        styles=["IMPRESSIVE"],
+        is_active=False,
+        sort_order=10,
+    )
 
     search = client.get(BASE, params={"search": marker.upper(), "page_size": 100}, headers=_headers(admin_token))
     assert search.status_code == 200, search.text
@@ -215,6 +288,50 @@ def test_admin_lists_all_templates_with_server_side_search_filters_pagination_an
     description_search = client.get(BASE, params={"search": "searchable description"}, headers=_headers(admin_token))
     assert description_search.status_code == 200
     assert [item["id"] for item in description_search.json()["items"]] == [first["id"]]
+
+    code_search = client.get(BASE, params={"search": first["code"]}, headers=_headers(admin_token))
+    assert code_search.status_code == 200
+    assert [item["id"] for item in code_search.json()["items"]] == [first["id"]]
+
+    layout_filter = client.get(
+        BASE,
+        params={"search": marker, "layout_key": "PROFESSIONAL_SIDEBAR"},
+        headers=_headers(admin_token),
+    )
+    assert layout_filter.status_code == 200
+    assert [item["id"] for item in layout_filter.json()["items"]] == [second["id"]]
+
+    for style, expected_id in (
+        ("SIMPLE", first["id"]),
+        ("PROFESSIONAL", second["id"]),
+        ("IMPRESSIVE", inactive["id"]),
+    ):
+        style_filter = client.get(
+            BASE,
+            params={"search": marker, "style": style},
+            headers=_headers(admin_token),
+        )
+        assert style_filter.status_code == 200
+        assert [item["id"] for item in style_filter.json()["items"]] == [expected_id]
+
+    ats_filter = client.get(
+        BASE,
+        params={"search": marker, "ats_status": "ATS_CAUTION"},
+        headers=_headers(admin_token),
+    )
+    assert ats_filter.status_code == 200
+    assert [item["id"] for item in ats_filter.json()["items"]] == [second["id"]]
+
+    ind_filter = client.get(
+        BASE,
+        params={"search": marker, "industry_group": "IT_SOFTWARE"},
+        headers=_headers(admin_token),
+    )
+    assert ind_filter.status_code == 200
+    assert [item["id"] for item in ind_filter.json()["items"]] == [first["id"]]
+    assert client.get(BASE, params={"layout_key": "CUSTOM"}, headers=_headers(admin_token)).status_code == 422
+    assert client.get(BASE, params={"ats_status": "FRIENDLY"}, headers=_headers(admin_token)).status_code == 422
+    assert client.get(BASE, params={"style": "MODERN"}, headers=_headers(admin_token)).status_code == 422
 
     combined = client.get(
         BASE,
@@ -242,13 +359,13 @@ def test_admin_gets_template_detail_updates_safe_metadata_and_blocks_unknown_tem
 
     updated = client.patch(
         f"{BASE}/{created['id']}",
-        json={"name": "__task10e__ Updated", "description": "Updated description", "layout_key": "CLASSIC", "thumbnail_url": None, "sort_order": 3},
+        json={"name": "__task10e__ Updated", "description": "Updated description", "layout_key": "PROFESSIONAL_SIDEBAR", "thumbnail_url": None, "sort_order": 3},
         headers=_headers(admin_token),
     )
     assert updated.status_code == 200, updated.text
     assert updated.json()["name"] == "__task10e__ Updated"
     assert updated.json()["thumbnail_url"] is None
-    assert updated.json()["layout_key"] == "CLASSIC"
+    assert updated.json()["layout_key"] == "PROFESSIONAL_SIDEBAR"
     assert updated.json()["sort_order"] == 3
     assert client.patch(f"{BASE}/{created['id']}", json={"is_active": False}, headers=_headers(admin_token)).status_code == 422
     assert client.get(f"{BASE}/{uuid.uuid4()}", headers=_headers(admin_token)).status_code == 404
@@ -256,16 +373,16 @@ def test_admin_gets_template_detail_updates_safe_metadata_and_blocks_unknown_tem
 
 def test_used_template_cannot_change_layout_but_usage_count_and_existing_cv_remain_safe_after_deactivation():
     admin_token = _admin_token()
-    template = _create_template(admin_token, layout_key="MODERN")
+    template = _create_template(admin_token, layout_key="SIMPLE_SINGLE_COLUMN")
     candidate_token = _token(UserRole.CANDIDATE)
     cv = _create_cv(candidate_token, template["id"])
 
     detail = client.get(f"{BASE}/{template['id']}", headers=_headers(admin_token))
     assert detail.status_code == 200
     assert detail.json()["usage_count"] == 1
-    blocked_update = client.patch(f"{BASE}/{template['id']}", json={"layout_key": "CLASSIC"}, headers=_headers(admin_token))
+    blocked_update = client.patch(f"{BASE}/{template['id']}", json={"layout_key": "PROFESSIONAL_SIDEBAR"}, headers=_headers(admin_token))
     assert blocked_update.status_code == 409
-    assert client.get(f"{BASE}/{template['id']}", headers=_headers(admin_token)).json()["layout_key"] == "MODERN"
+    assert client.get(f"{BASE}/{template['id']}", headers=_headers(admin_token)).json()["layout_key"] == "SIMPLE_SINGLE_COLUMN"
     assert client.delete(f"{BASE}/{template['id']}", headers=_headers(admin_token)).status_code == 409
 
     deactivated = client.patch(f"{BASE}/{template['id']}/deactivate", headers=_headers(admin_token))
@@ -275,7 +392,13 @@ def test_used_template_cannot_change_layout_but_usage_count_and_existing_cv_rema
     assert client.get(f"{CV_BASE}/{cv['id']}", headers=_headers(candidate_token)).status_code == 200
     assert client.patch(f"{CV_BASE}/{cv['id']}", json={"title": "Updated while inactive"}, headers=_headers(candidate_token)).status_code == 200
     assert client.post(CV_BASE, json={"title": "New CV", "template_id": template["id"], "personal_info": {"full_name": "Candidate"}}, headers=_headers(candidate_token)).status_code == 422
-    assert client.patch(f"{CV_BASE}/{cv['id']}", json={"template_id": template["id"]}, headers=_headers(candidate_token)).status_code == 422
+    same_template = client.patch(
+        f"{CV_BASE}/{cv['id']}",
+        json={"template_id": template["id"]},
+        headers=_headers(candidate_token),
+    )
+    assert same_template.status_code == 200
+    assert same_template.json()["presentation"]["presentation_version"] == cv["presentation"]["presentation_version"]
     deleted = client.delete(f"{BASE}/{template['id']}", headers=_headers(admin_token))
     assert deleted.status_code == 204
     assert client.get(f"{BASE}/{template['id']}", headers=_headers(admin_token)).status_code == 404

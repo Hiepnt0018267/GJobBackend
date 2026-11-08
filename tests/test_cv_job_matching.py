@@ -32,7 +32,7 @@ from app.services.cv_job_match_service import CVJobMatchService
 from app.services.matching_fingerprint import fingerprint_cv, fingerprint_job
 
 
-TEMPLATE_ID = uuid.UUID("10000000-0000-0000-0000-000000000001")
+TEMPLATE_ID = uuid.UUID("20000000-0000-0000-0000-000000000001")
 client = TestClient(app)
 
 

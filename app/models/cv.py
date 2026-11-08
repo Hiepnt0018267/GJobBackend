@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, Enum, ForeignKey, Index, String, Text, text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, Enum, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -28,9 +28,9 @@ class CV(Base):
             postgresql_where=text("is_default"),
         ),
         CheckConstraint(
-            "(source_type = 'BUILDER' AND template_id IS NOT NULL AND storage_key IS NULL "
+            "(source_type = 'BUILDER' AND storage_key IS NULL "
             "AND original_filename IS NULL AND mime_type IS NULL AND file_size IS NULL AND uploaded_at IS NULL) "
-            "OR (source_type = 'UPLOADED' AND template_id IS NULL AND storage_key IS NOT NULL "
+            "OR (source_type = 'UPLOADED' AND storage_key IS NOT NULL "
             "AND original_filename IS NOT NULL AND mime_type IS NOT NULL AND file_size IS NOT NULL AND uploaded_at IS NOT NULL)",
             name="ck_cvs_source_metadata",
         ),
@@ -51,14 +51,11 @@ class CV(Base):
         default=CVSourceType.BUILDER,
         server_default=text("'BUILDER'"),
     )
-    template_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("cv_templates.id", ondelete="RESTRICT"),
-        nullable=True,
-        index=True,
-    )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    content_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default=text("1")
+    )
 
     # Uploaded CVs store only server-managed metadata. Never expose storage_key to clients.
     storage_key: Mapped[str | None] = mapped_column(String(1024), nullable=True, unique=True)
@@ -104,7 +101,40 @@ class CV(Base):
     )
 
     candidate: Mapped["User"] = relationship(back_populates="cvs")
-    template: Mapped["CVTemplate | None"] = relationship(back_populates="cvs")
+    presentation: Mapped["CVPresentation | None"] = relationship(
+        back_populates="cv",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        uselist=False,
+    )
+    # Transitional ORM aliases. They are derived from CVPresentation and are
+    # not independent persistence fields.
+    @property
+    def template_id(self) -> uuid.UUID | None:
+        return self.presentation.template_id if self.presentation is not None else None
+
+    @template_id.setter
+    def template_id(self, value: uuid.UUID | None) -> None:
+        if value is None:
+            self.presentation = None
+        elif self.presentation is None:
+            self.presentation = _presentation_for_template(value)
+        else:
+            self.presentation.template_id = value
+
+    @property
+    def template(self):
+        return self.presentation.template if self.presentation is not None else None
+
+    @template.setter
+    def template(self, value) -> None:
+        if value is None:
+            self.presentation = None
+        elif self.presentation is None:
+            self.presentation = _presentation_for_template(value.id)
+            self.presentation.template = value
+        else:
+            self.presentation.template = value
     extractions: Mapped[list["CVExtraction"]] = relationship(
         back_populates="cv",
         cascade="all, delete-orphan",
@@ -117,3 +147,9 @@ class CV(Base):
     @property
     def has_managed_photo(self) -> bool:
         return bool(self.photo_storage_key)
+
+
+def _presentation_for_template(template_id: uuid.UUID):
+    from app.models.cv_presentation import CVPresentation
+
+    return CVPresentation(template_id=template_id)

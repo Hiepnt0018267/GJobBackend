@@ -1,10 +1,17 @@
 import uuid
 
 from sqlalchemy import func, or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
-from app.models.cv import CV
-from app.models.cv_template import CVTemplate
+from app.models.cv_presentation import CVPresentation
+from app.models.cv_template import CVTemplate, CVTemplateLayoutKey
+from app.models.cv_template_taxonomy import (
+    CANDIDATE_STYLE_TO_STORED,
+    CVCandidateStyle,
+    CVIndustryGroup,
+    CVJobPosition,
+    CVTemplateStyleAssignment,
+)
 
 
 class AdminCVTemplateRepository:
@@ -16,8 +23,8 @@ class AdminCVTemplateRepository:
     @staticmethod
     def _usage_count_column():
         return (
-            select(func.count(CV.id))
-            .where(CV.template_id == CVTemplate.id)
+            select(func.count(CVPresentation.cv_id))
+            .where(CVPresentation.template_id == CVTemplate.id)
             .correlate(CVTemplate)
             .scalar_subquery()
             .label("usage_count")
@@ -28,19 +35,46 @@ class AdminCVTemplateRepository:
         search: str | None,
         is_active: bool | None,
         is_featured: bool | None,
+        style: CVCandidateStyle | None,
+        layout_key: CVTemplateLayoutKey | None,
+        ats_layout_keys: tuple[str, ...] | None,
         page: int,
         page_size: int,
+        industry_group: str | None = None,
     ) -> tuple[list[tuple[CVTemplate, int]], int]:
-        base_query = self.db.query(CVTemplate).filter(CVTemplate.is_deleted.is_(False))
+        base_query = self.db.query(CVTemplate).options(
+            selectinload(CVTemplate.industry_groups),
+            selectinload(CVTemplate.job_positions),
+            selectinload(CVTemplate.experience_assignments),
+            selectinload(CVTemplate.style_assignments),
+        ).filter(CVTemplate.is_deleted.is_(False))
         if search:
             search_pattern = f"%{search}%"
             base_query = base_query.filter(
-                or_(CVTemplate.name.ilike(search_pattern), CVTemplate.description.ilike(search_pattern))
+                or_(
+                    CVTemplate.code.ilike(search_pattern),
+                    CVTemplate.name.ilike(search_pattern),
+                    CVTemplate.description.ilike(search_pattern),
+                )
             )
         if is_active is not None:
             base_query = base_query.filter(CVTemplate.is_active.is_(is_active))
         if is_featured is not None:
             base_query = base_query.filter(CVTemplate.is_featured.is_(is_featured))
+        if style is not None:
+            base_query = base_query.filter(
+                CVTemplate.style_assignments.any(
+                    CVTemplateStyleAssignment.style.in_(CANDIDATE_STYLE_TO_STORED[style])
+                )
+            )
+        if layout_key is not None:
+            base_query = base_query.filter(CVTemplate.layout_key == layout_key)
+        if ats_layout_keys is not None:
+            base_query = base_query.filter(CVTemplate.layout_key.in_(ats_layout_keys))
+        if industry_group:
+            base_query = base_query.filter(
+                CVTemplate.industry_groups.any(CVIndustryGroup.code == industry_group)
+            )
 
         total = base_query.count()
         usage_count = self._usage_count_column()
@@ -62,8 +96,32 @@ class AdminCVTemplateRepository:
         usage_count = self._usage_count_column()
         return (
             self.db.query(CVTemplate, usage_count)
+            .options(
+                selectinload(CVTemplate.industry_groups),
+                selectinload(CVTemplate.job_positions).selectinload(CVJobPosition.industry_groups),
+                selectinload(CVTemplate.experience_assignments),
+                selectinload(CVTemplate.style_assignments),
+            )
             .filter(CVTemplate.id == template_id, CVTemplate.is_deleted.is_(False))
             .first()
+        )
+
+    def get_by_code(self, code: str) -> CVTemplate | None:
+        return self.db.query(CVTemplate).filter(CVTemplate.code == code).first()
+
+    def get_industries(self, codes: list[str]) -> list[CVIndustryGroup]:
+        if not codes:
+            return []
+        return self.db.query(CVIndustryGroup).filter(CVIndustryGroup.code.in_(codes)).all()
+
+    def get_positions(self, codes: list[str]) -> list[CVJobPosition]:
+        if not codes:
+            return []
+        return (
+            self.db.query(CVJobPosition)
+            .options(selectinload(CVJobPosition.industry_groups))
+            .filter(CVJobPosition.code.in_(codes))
+            .all()
         )
 
     def create(self, template: CVTemplate) -> CVTemplate:

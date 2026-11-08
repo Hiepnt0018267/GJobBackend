@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.8-flash"
     ai_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
     ai_max_retries: int = Field(default=2, ge=0, le=5)
+    ai_recommendation_timeout_seconds: float = Field(default=25.0, ge=20.0, le=30.0)
+    ai_recommendation_ollama_num_predict: int = Field(default=512, ge=128, le=1024)
     ollama_llm_model: str = "qwen3:8b"
     ollama_llm_timeout_seconds: float = Field(default=165.0, gt=0, le=180)
     ollama_llm_num_ctx: int = Field(default=10240, ge=1024, le=131_072)

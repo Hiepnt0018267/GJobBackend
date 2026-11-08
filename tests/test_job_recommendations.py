@@ -23,7 +23,7 @@ from app.services.ranking_cache import RankingCache
 
 client = TestClient(app)
 BASE = "/api/v1/candidate/jobs/recommendations"
-TEMPLATE_ID = uuid.UUID("10000000-0000-0000-0000-000000000001")
+TEMPLATE_ID = uuid.UUID("20000000-0000-0000-0000-000000000001")
 
 
 class _World:

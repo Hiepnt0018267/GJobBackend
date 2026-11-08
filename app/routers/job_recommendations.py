@@ -35,7 +35,11 @@ def list_candidate_job_recommendations(
     keyword: str | None = Query(default=None, max_length=200, include_in_schema=False),
     location: str | None = Query(default=None, max_length=255),
     employment_type: EmploymentType | None = Query(default=None),
-    experience_level: ExperienceLevel | None = Query(default=None),
+    experience_level: ExperienceLevel | None = Query(
+        default=None,
+        deprecated=True,
+        description="Deprecated legacy filter. Use 'level' and 'experience_requirement' instead.",
+    ),
     industry: Industry | None = Query(default=None),
     experience_requirement: ExperienceRequirement | None = Query(default=None),
     level: JobLevel | None = Query(default=None),

@@ -8,6 +8,7 @@ from app.models.skill import JobSkill
 from app.models.application import JobApplication, JobApplicationStatus
 from app.models.application_status_history import ApplicationStatusHistory
 from app.models.cv import CV
+from app.models.cv_presentation import CVPresentation
 from app.models.job import Job
 from app.models.user import User
 
@@ -23,7 +24,9 @@ class RecruiterApplicationRepository:
         return (
             joinedload(JobApplication.candidate),
             joinedload(JobApplication.job),
-            joinedload(JobApplication.cv).joinedload(CV.template),
+            joinedload(JobApplication.cv)
+            .joinedload(CV.presentation)
+            .joinedload(CVPresentation.template),
         )
 
     def list_owned_applications(

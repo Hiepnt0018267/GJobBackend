@@ -1,11 +1,12 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
-from sqlalchemy import exists, func, or_, select, update
+from sqlalchemy import exists, func, or_, select, text, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.models.notification import Notification, NotificationTargetType, NotificationType
-from app.models.user import User
+from app.models.user import User, UserRole
 
 
 class NotificationRepository:
@@ -16,6 +17,55 @@ class NotificationRepository:
         self.db.add(notification)
         self.db.flush()
         return notification
+
+    def bulk_insert_company_new_job_notifications(
+        self,
+        recipient_user_ids: list[uuid.UUID],
+        title: str,
+        message: str,
+        job_id: uuid.UUID,
+    ) -> int:
+        if not recipient_user_ids:
+            return 0
+
+        # Filter out deactivated or non-candidate users to ensure FK integrity
+        valid_recipient_ids = [
+            row[0]
+            for row in (
+                self.db.query(User.id)
+                .filter(
+                    User.id.in_(recipient_user_ids),
+                    User.role == UserRole.CANDIDATE,
+                    User.is_active.is_(True),
+                )
+                .all()
+            )
+        ]
+        if not valid_recipient_ids:
+            return 0
+
+        now = datetime.now(timezone.utc)
+        values = [
+            {
+                "id": uuid.uuid4(),
+                "user_id": uid,
+                "type": NotificationType.COMPANY_NEW_JOB.value,
+                "title": title,
+                "message": message,
+                "target_type": NotificationTargetType.JOB.value,
+                "target_id": job_id,
+                "created_at": now,
+            }
+            for uid in valid_recipient_ids
+        ]
+
+        stmt = pg_insert(Notification).values(values)
+        stmt = stmt.on_conflict_do_nothing(
+            index_elements=["user_id", "type", "target_type", "target_id"],
+            index_where=text("type = 'COMPANY_NEW_JOB'"),
+        ).returning(Notification.id)
+        inserted_rows = list(self.db.scalars(stmt))
+        return len(inserted_rows)
 
     @staticmethod
     def _visible_to_recipient():

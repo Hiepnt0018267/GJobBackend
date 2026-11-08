@@ -5,6 +5,9 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.dependencies import require_role
+from app.contracts.cv_renderer_ats import CVATSStatus
+from app.models.cv_template import CVTemplateLayoutKey
+from app.models.cv_template_taxonomy import CVCandidateStyle
 from app.models.user import User, UserRole
 from app.schemas.admin_cv_template import (
     AdminCVTemplateCreate,
@@ -23,12 +26,18 @@ def list_templates_for_admin(
     search: str | None = Query(default=None, max_length=200),
     is_active: bool | None = Query(default=None),
     is_featured: bool | None = Query(default=None),
+    style: CVCandidateStyle | None = Query(default=None),
+    layout_key: CVTemplateLayoutKey | None = Query(default=None),
+    ats_status: CVATSStatus | None = Query(default=None),
+    industry_group: str | None = Query(default=None, max_length=64),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=100),
     current_user: User = Depends(require_role(UserRole.ADMIN)),
     db: Session = Depends(get_db),
 ):
-    return AdminCVTemplateService(db).list_templates(search, is_active, is_featured, page, page_size)
+    return AdminCVTemplateService(db).list_templates(
+        search, is_active, is_featured, style, layout_key, ats_status, page, page_size, industry_group
+    )
 
 
 @router.get("/{template_id}", response_model=AdminCVTemplateResponse, summary="Get a CV template for admin management")

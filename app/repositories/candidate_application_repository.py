@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.models.application import JobApplication, JobApplicationStatus
 from app.models.application_status_history import ApplicationStatusHistory
 from app.models.cv import CV
+from app.models.cv_presentation import CVPresentation
 from app.models.job import Job
 
 
@@ -18,7 +19,9 @@ class CandidateApplicationRepository:
     def _relation_loads():
         return (
             joinedload(JobApplication.job),
-            joinedload(JobApplication.cv).joinedload(CV.template),
+            joinedload(JobApplication.cv)
+            .joinedload(CV.presentation)
+            .joinedload(CVPresentation.template),
         )
 
     def list_for_candidate(

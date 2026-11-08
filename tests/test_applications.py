@@ -20,7 +20,7 @@ from auth_helpers import mark_email_verified
 client = TestClient(app)
 JOBS_BASE = "/api/v1/jobs"
 CV_BASE = "/api/v1/candidate/cvs"
-MODERN_TEMPLATE_ID = "10000000-0000-0000-0000-000000000001"
+MODERN_TEMPLATE_ID = "20000000-0000-0000-0000-000000000001"
 
 
 def _token(role: str = "CANDIDATE") -> str:

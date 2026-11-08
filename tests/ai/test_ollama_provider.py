@@ -266,4 +266,15 @@ def test_factory_selects_ollama_with_independent_llm_settings(monkeypatch) -> No
     assert provider._model == "qwen3:test"
     assert provider._timeout_seconds == 44
     assert provider._num_ctx == 4096
+    assert provider._num_predict == 4608
     assert configured_ai_model() == "qwen3:test"
+
+
+def test_factory_supports_feature_specific_ollama_output_budget(monkeypatch) -> None:
+    monkeypatch.setattr("app.ai.factory.settings.ai_provider", "ollama")
+    monkeypatch.setattr("app.ai.factory.settings.ollama_llm_num_predict", 4608)
+
+    provider = create_ai_provider(ollama_num_predict=512)
+
+    assert isinstance(provider, OllamaProvider)
+    assert provider._num_predict == 512

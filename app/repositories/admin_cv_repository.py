@@ -4,6 +4,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.cv import CV
+from app.models.cv_presentation import CVPresentation
 from app.models.user import User
 
 
@@ -15,7 +16,10 @@ class AdminCVRepository:
 
     @staticmethod
     def _audit_loads():
-        return (joinedload(CV.candidate), joinedload(CV.template))
+        return (
+            joinedload(CV.candidate),
+            joinedload(CV.presentation).joinedload(CVPresentation.template),
+        )
 
     def list_cvs(
         self,
@@ -28,7 +32,9 @@ class AdminCVRepository:
     ) -> tuple[list[CV], int]:
         query = self.db.query(CV)
         if template_id is not None:
-            query = query.filter(CV.template_id == template_id)
+            query = query.join(CV.presentation).filter(
+                CVPresentation.template_id == template_id
+            )
         if candidate_id is not None:
             query = query.filter(CV.candidate_id == candidate_id)
         if is_default is not None:

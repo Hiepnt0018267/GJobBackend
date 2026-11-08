@@ -1,0 +1,41 @@
+{
+  "qualification_version": "ats-v1",
+  "renderers": {
+    "SIMPLE_SINGLE_COLUMN": {
+      "status": "ATS_FRIENDLY",
+      "evidence": "Single-column semantic sections preserve required text, coherent ordering, long content and vi/en PDF extraction."
+    },
+    "PROFESSIONAL_SIDEBAR": {
+      "status": "ATS_CAUTION",
+      "evidence": "Core text remains complete, but sidebar-first DOM reads skills, education and languages before objective and experience."
+    },
+    "PROFESSIONAL_CLEAN_RIGHT_SIDEBAR": {
+      "status": "ATS_CAUTION",
+      "evidence": "Core text remains complete, but main-column content precedes contact and supporting sidebar content in DOM/PDF order."
+    },
+    "CREATIVE_DARK_COLUMNS": {
+      "status": "ATS_CAUTION",
+      "evidence": "Core text remains complete, but the two-column DOM reads summary, skills, education and languages before experience."
+    },
+    "FIGMA_A4_PROFILE_TIMELINE": {
+      "status": "ATS_CAUTION",
+      "evidence": "Automated vi/en print extraction preserves canonical fields; decorative profile header and two-column timeline can alter ATS reading order."
+    },
+    "FIGMA_PURPLE_PROFILE": {
+      "status": "ATS_CAUTION",
+      "evidence": "Automated vi/en print extraction preserves canonical fields; the colorful two-column profile layout can alter ATS reading order."
+    },
+    "FIGMA_CLEAN_SIDEBAR": {
+      "status": "ATS_CAUTION",
+      "evidence": "Automated vi/en print extraction preserves all text, but sidebar contacts and supporting sections precede the main profile and experience flow."
+    },
+    "FIGMA_MONOCHROME_PORTRAIT": {
+      "status": "ATS_CAUTION",
+      "evidence": "Automated vi/en print extraction preserves canonical fields; the portrait-led dark two-column layout can alter ATS reading order."
+    },
+    "FIGMA_EDITORIAL_PORTRAIT": {
+      "status": "ATS_CAUTION",
+      "evidence": "Automated vi/en print extraction preserves canonical fields; the vertical identity, split columns and repeated skill summary can alter ATS reading order."
+    }
+  }
+}

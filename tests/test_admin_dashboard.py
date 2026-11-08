@@ -100,8 +100,8 @@ def test_dashboard_aggregates_all_metrics_and_keeps_complete_zero_safe_shape():
             role=UserRole.CANDIDATE,
             email_verified=False,
         )
-        inactive_template = CVTemplate(id=uuid.uuid4(), name=f"__task09a__ inactive {uuid.uuid4().hex}", layout_key=CVTemplateLayoutKey.MINIMAL, is_active=False, sort_order=999)
-        active_template = CVTemplate(id=uuid.uuid4(), name=f"__task09a__ active {uuid.uuid4().hex}", layout_key=CVTemplateLayoutKey.CLASSIC, is_active=True, sort_order=999)
+        inactive_template = CVTemplate(id=uuid.uuid4(), name=f"__task09a__ inactive {uuid.uuid4().hex}", layout_key=CVTemplateLayoutKey.CREATIVE_DARK_COLUMNS, is_active=False, sort_order=999)
+        active_template = CVTemplate(id=uuid.uuid4(), name=f"__task09a__ active {uuid.uuid4().hex}", layout_key=CVTemplateLayoutKey.PROFESSIONAL_SIDEBAR, is_active=True, sort_order=999)
         jobs = [Job(title=f"__task09a__ {job_status.value} {uuid.uuid4().hex}", description="Aggregate test", company_name="GJob", status=job_status) for job_status in JobStatus]
         db.add_all([*active_candidates, *extra_users, pending_user, inactive_template, active_template, *jobs])
         db.flush()

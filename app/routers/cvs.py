@@ -9,14 +9,26 @@ from app.core.database import get_db
 from app.core.config import settings
 from app.core.dependencies import require_role
 from app.models.user import User, UserRole
-from app.schemas.cv import CVCreateRequest, CVListResponse, CVResponse, CVUpdateRequest
+from app.schemas.cv import (
+    CVContentUpdateRequest,
+    CVCreateRequest,
+    CVListResponse,
+    CVPresentationUpdateRequest,
+    CVResponse,
+    CVUpdateRequest,
+)
 from app.schemas.cv_extraction import StructuredCVExtractionResult
 from app.schemas.cv_extraction_api import (
     CVExtractionConfirmationResponse,
     CVExtractionResponse,
 )
+from app.schemas.cv_template_recommendation import (
+    CVTemplateRecommendationRequest,
+    CVTemplateRecommendationResponse,
+)
 from app.services.cv_extraction_service import CandidateCVExtractionService
 from app.services.cv_service import CVService
+from app.services.cv_template_recommendation_service import CVTemplateRecommendationService
 
 
 router = APIRouter(prefix="/candidate/cvs", tags=["Candidate CVs"])
@@ -26,6 +38,19 @@ router = APIRouter(prefix="/candidate/cvs", tags=["Candidate CVs"])
 def cv_extraction_policy(current_user: User = Depends(require_role(UserRole.CANDIDATE))):
     return {"operation_timeout_ms": int(settings.cv_extraction_total_timeout_seconds * 1000),
             "request_timeout_ms": int((settings.cv_extraction_total_timeout_seconds + settings.cv_extraction_network_margin_seconds) * 1000)}
+
+
+@router.post(
+    "/template-recommendations",
+    response_model=CVTemplateRecommendationResponse,
+    summary="Recommend active CV templates from explicit candidate preferences",
+)
+async def recommend_cv_templates(
+    payload: CVTemplateRecommendationRequest,
+    current_user: User = Depends(require_role(UserRole.CANDIDATE)),
+    db: Session = Depends(get_db),
+):
+    return await CVTemplateRecommendationService(db).recommend(current_user, payload)
 
 
 @router.get("", response_model=CVListResponse, summary="List current candidate's CVs")
@@ -187,9 +212,42 @@ def update_my_cv(
     current_user: User = Depends(require_role(UserRole.CANDIDATE)),
     db: Session = Depends(get_db),
 ):
-    cv = CVService(db).update_cv(current_user, cv_id, payload)
-    background_tasks.add_task(precompute_entity, "cv", cv_id)
-    return cv
+    outcome = CVService(db).update_cv_with_lifecycle(current_user, cv_id, payload)
+    if outcome.matching_changed:
+        background_tasks.add_task(precompute_entity, "cv", cv_id)
+    return outcome.cv
+
+
+@router.patch(
+    "/{cv_id}/content",
+    response_model=CVResponse,
+    summary="Update candidate-owned CV document content",
+)
+def update_my_cv_content(
+    cv_id: uuid.UUID,
+    payload: CVContentUpdateRequest,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(require_role(UserRole.CANDIDATE)),
+    db: Session = Depends(get_db),
+):
+    outcome = CVService(db).update_content(current_user, cv_id, payload)
+    if outcome.matching_changed:
+        background_tasks.add_task(precompute_entity, "cv", cv_id)
+    return outcome.cv
+
+
+@router.patch(
+    "/{cv_id}/presentation",
+    response_model=CVResponse,
+    summary="Update candidate-owned Builder CV presentation",
+)
+def update_my_cv_presentation(
+    cv_id: uuid.UUID,
+    payload: CVPresentationUpdateRequest,
+    current_user: User = Depends(require_role(UserRole.CANDIDATE)),
+    db: Session = Depends(get_db),
+):
+    return CVService(db).update_presentation(current_user, cv_id, payload).cv
 
 
 @router.delete("/{cv_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a candidate-owned CV")
