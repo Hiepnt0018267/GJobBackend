@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -97,41 +97,56 @@ def get_recruiter_application_cv_photo(
     )
 
 
-def _transition(application_id: uuid.UUID, action: str, current_user: User, db: Session):
-    return RecruiterApplicationService(db).transition_application(current_user, application_id, action)
+def _transition(
+    application_id: uuid.UUID,
+    action: str,
+    current_user: User,
+    db: Session,
+    background_tasks: BackgroundTasks,
+):
+    return RecruiterApplicationService(db).transition_application(
+        current_user,
+        application_id,
+        action,
+        background_tasks=background_tasks,
+    )
 
 
 @router.patch("/applications/{application_id}/review", response_model=RecruiterApplicationDetail, summary="Move a submitted application to reviewing")
 def review_recruiter_application(
     application_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(require_role(UserRole.RECRUITER)),
     db: Session = Depends(get_db),
 ):
-    return _transition(application_id, "review", current_user, db)
+    return _transition(application_id, "review", current_user, db, background_tasks)
 
 
 @router.patch("/applications/{application_id}/shortlist", response_model=RecruiterApplicationDetail, summary="Move a reviewing application to shortlisted")
 def shortlist_recruiter_application(
     application_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(require_role(UserRole.RECRUITER)),
     db: Session = Depends(get_db),
 ):
-    return _transition(application_id, "shortlist", current_user, db)
+    return _transition(application_id, "shortlist", current_user, db, background_tasks)
 
 
 @router.patch("/applications/{application_id}/reject", response_model=RecruiterApplicationDetail, summary="Reject an active application")
 def reject_recruiter_application(
     application_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(require_role(UserRole.RECRUITER)),
     db: Session = Depends(get_db),
 ):
-    return _transition(application_id, "reject", current_user, db)
+    return _transition(application_id, "reject", current_user, db, background_tasks)
 
 
 @router.patch("/applications/{application_id}/hire", response_model=RecruiterApplicationDetail, summary="Hire a shortlisted application")
 def hire_recruiter_application(
     application_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(require_role(UserRole.RECRUITER)),
     db: Session = Depends(get_db),
 ):
-    return _transition(application_id, "hire", current_user, db)
+    return _transition(application_id, "hire", current_user, db, background_tasks)

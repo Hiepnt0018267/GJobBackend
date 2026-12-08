@@ -1,12 +1,13 @@
 import math
+from typing import Literal
 import uuid
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import Session, joinedload
 
-from app.models.feedback import FeedbackStatus, UserFeedback
+from app.models.feedback import FEEDBACK_TOPIC_LABELS, FeedbackStatus, UserFeedback
 from app.models.notification import Notification, NotificationTargetType, NotificationType
 from app.models.user import User, UserRole
 from app.repositories.notification_repository import NotificationRepository
@@ -117,58 +118,63 @@ class NotificationService:
         )
 
     def _sync_admin_feedback_notifications(self, admin_user: User) -> None:
-        """Ensure all UserFeedbacks have corresponding Notification records for this admin."""
+        """Ensure legacy or unsynced UserFeedbacks have Notification records for this admin."""
         if admin_user.role != UserRole.ADMIN:
             return
 
         try:
-            existing_feedback_ids = set(
-                self.db.scalars(
-                    select(Notification.target_id).where(
-                        Notification.user_id == admin_user.id,
-                        Notification.target_type == NotificationTargetType.FEEDBACK,
-                    )
+            has_notification = exists(
+                select(Notification.id).where(
+                    Notification.user_id == admin_user.id,
+                    Notification.target_type == NotificationTargetType.FEEDBACK,
+                    Notification.target_id == UserFeedback.id,
                 )
             )
-
-            feedbacks = list(
+            missing_feedbacks = list(
                 self.db.scalars(
                     select(UserFeedback)
                     .options(joinedload(UserFeedback.user))
+                    .where(~has_notification)
                     .order_by(UserFeedback.created_at.asc())
+                    .limit(50)
                 )
             )
+            if not missing_feedbacks:
+                return
 
             new_notifications = []
-            _topic_labels = {
-                "CV_TOOL": "Công cụ tạo CV",
-                "AI_MATCHING": "Tính năng AI Matching",
-                "JOB_SEARCH": "Tìm kiếm và lọc việc làm",
-                "JOB_NOTIFICATION": "Thông báo việc làm",
-                "WEBSITE_UI_UX": "Giao diện / Trải nghiệm web",
-                "OTHER": "Khác",
-            }
-            for fb in feedbacks:
-                if fb.id not in existing_feedback_ids:
-                    topic_str = fb.topic.value if hasattr(fb.topic, "value") else str(fb.topic)
-                    topic_label = _topic_labels.get(topic_str, topic_str)
-                    title = f"Góp ý sản phẩm: {topic_label}"
-                    sender_label = fb.user.full_name if fb.user and fb.user.full_name else "Khách vãng lai"
-                    message = f"{sender_label} ({fb.rating}⭐): {fb.content[:500]}"
-                    read_at = fb.updated_at if fb.status != FeedbackStatus.NEW else None
-                    new_notifications.append(
-                        Notification(
-                            id=uuid.uuid4(),
-                            user_id=admin_user.id,
-                            type=NotificationType.FEEDBACK_RECEIVED,
-                            title=title[:200],
-                            message=message[:2000],
-                            target_type=NotificationTargetType.FEEDBACK,
-                            target_id=fb.id,
-                            read_at=read_at,
-                            created_at=fb.created_at,
-                        )
+            for fb in missing_feedbacks:
+                topic_str = fb.topic.value if hasattr(fb.topic, "value") else str(fb.topic)
+                topic_label = FEEDBACK_TOPIC_LABELS.get(topic_str, topic_str)
+                title = f"Góp ý sản phẩm: {topic_label}"
+                fb_role = (
+                    fb.user.role.value
+                    if fb.user and hasattr(fb.user.role, "value")
+                    else (str(fb.user.role) if fb.user and fb.user.role else None)
+                )
+                role_prefix = (
+                    "[Nhà tuyển dụng] "
+                    if fb_role == "RECRUITER"
+                    else "[Ứng viên] "
+                    if fb_role == "CANDIDATE"
+                    else ""
+                )
+                sender_label = fb.user.full_name if fb.user and fb.user.full_name else "Khách vãng lai"
+                message = f"{role_prefix}{sender_label} ({fb.rating}⭐): {fb.content[:500]}"
+                read_at = fb.updated_at if fb.status != FeedbackStatus.NEW else None
+                new_notifications.append(
+                    Notification(
+                        id=uuid.uuid4(),
+                        user_id=admin_user.id,
+                        type=NotificationType.FEEDBACK_RECEIVED,
+                        title=title[:200],
+                        message=message[:2000],
+                        target_type=NotificationTargetType.FEEDBACK,
+                        target_id=fb.id,
+                        read_at=read_at,
+                        created_at=fb.created_at,
                     )
+                )
 
             if new_notifications:
                 self.db.add_all(new_notifications)
@@ -183,13 +189,22 @@ class NotificationService:
         page: int,
         page_size: int,
         unread_only: bool,
+        read_status: Literal["all", "unread", "read"] | None = None,
+        types: list[NotificationType] | None = None,
+        created_from: datetime | None = None,
+        created_to: datetime | None = None,
     ) -> NotificationListResponse:
         self._sync_admin_feedback_notifications(current_user)
+        effective_read_status = read_status or ("unread" if unread_only else "all")
         rows, total = self.repository.list_by_user(
             current_user.id,
             page=page,
             page_size=page_size,
-            unread_only=unread_only,
+            unread_only=effective_read_status == "unread",
+            read_status=effective_read_status,
+            types=types,
+            created_from=created_from,
+            created_to=created_to,
         )
         return NotificationListResponse(
             items=[self._response(row) for row in rows],

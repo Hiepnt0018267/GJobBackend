@@ -61,6 +61,7 @@ class CVTemplateRecommendationRequest(BaseModel):
     cv_id: uuid.UUID | None = None
     preference: CVTemplateRecommendationPreference = Field(default_factory=CVTemplateRecommendationPreference)
     cv_context: CVTemplateRecommendationContext
+    limit: int = Field(default=3, ge=1, le=6)
 
     model_config = ConfigDict(extra="forbid")
 

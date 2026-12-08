@@ -155,7 +155,8 @@ class CVTemplateRecommendationService:
             error_category = type(exc).__name__
             ordered = shortlist
 
-        result = [self._to_item(item, request, rank) for rank, item in enumerate(ordered[:RESULT_LIMIT], 1)]
+        result_limit = min(request.limit, len(ordered))
+        result = [self._to_item(item, request, rank) for rank, item in enumerate(ordered[:result_limit], 1)]
         logger.info(
             "CV template recommendation duration_ms=%s fallback=%s priority=%s shortlist_ids=%s result_ids=%s error=%s",
             round((time.perf_counter() - started) * 1000),

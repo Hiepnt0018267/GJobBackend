@@ -1,7 +1,7 @@
 import math
 import uuid
 
-from fastapi import HTTPException, status
+from fastapi import BackgroundTasks, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.models.application import JobApplicationStatus
@@ -17,6 +17,7 @@ from app.schemas.recruiter_application import (
     ApplicantRankingMode,
 )
 from app.schemas.subscription import RecruiterFeature
+from app.services.application_email_service import ApplicationEmailService
 from app.services.cv_storage_service import CVStorageService
 from app.services.notification_event_service import NotificationEventService
 
@@ -35,11 +36,16 @@ class RecruiterApplicationService:
         JobApplicationStatus.SHORTLISTED,
     }
 
-    def __init__(self, db: Session) -> None:
+    def __init__(
+        self,
+        db: Session,
+        application_email_service: ApplicationEmailService | None = None,
+    ) -> None:
         self.db = db
         self.repository = RecruiterApplicationRepository(db)
         self.storage = CVStorageService()
         self.notification_events = NotificationEventService(db)
+        self.application_email_service = application_email_service or ApplicationEmailService()
 
     @staticmethod
     def _application_or_404(application_id: uuid.UUID, recruiter_id: uuid.UUID, repository: RecruiterApplicationRepository):
@@ -165,7 +171,11 @@ class RecruiterApplicationService:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="CV photo not found.") from exc
 
     def transition_application(
-        self, current_user: User, application_id: uuid.UUID, action: str
+        self,
+        current_user: User,
+        application_id: uuid.UUID,
+        action: str,
+        background_tasks: BackgroundTasks | None = None,
     ) -> RecruiterApplicationDetail:
         application = self._application_or_404(application_id, current_user.id, self.repository)
         if action == "reject":
@@ -182,6 +192,22 @@ class RecruiterApplicationService:
                     status_code=status.HTTP_409_CONFLICT,
                     detail=f"Application cannot be {action_label} in its current status.",
                 )
+
+        application_id_str = str(application.id)
+        candidate_id = application.candidate_id
+        candidate_is_active = bool(application.candidate and application.candidate.is_active)
+        candidate_email_str = (
+            str(application.candidate.email)
+            if application.candidate and application.candidate.email
+            else None
+        )
+        candidate_name_str = (
+            str(application.candidate.full_name)
+            if application.candidate and application.candidate.full_name
+            else None
+        )
+        job_title_str = str(application.job.title)
+        company_name_str = str(application.job.company_name)
 
         try:
             transitioned = self.repository.transition_if_current(
@@ -203,10 +229,10 @@ class RecruiterApplicationService:
             )
         try:
             self.notification_events.create_application_notification(
-                application.candidate_id,
+                candidate_id,
                 NotificationType.APPLICATION_STATUS_CHANGED,
-                application.id,
-                application.job.title,
+                application_id,
+                job_title_str,
                 status=next_status,
             )
             self.db.commit()
@@ -214,6 +240,24 @@ class RecruiterApplicationService:
         except Exception:
             self.repository.rollback()
             raise
+
+        if candidate_is_active and candidate_email_str:
+            email_kwargs = {
+                "application_id": application_id_str,
+                "candidate_email": candidate_email_str,
+                "candidate_name": candidate_name_str,
+                "job_title": job_title_str,
+                "company_name": company_name_str,
+                "status": next_status.value,
+            }
+            if background_tasks is not None:
+                background_tasks.add_task(
+                    self.application_email_service.send_application_status_changed_email,
+                    **email_kwargs,
+                )
+            else:
+                self.application_email_service.send_application_status_changed_email(**email_kwargs)
+
         return RecruiterApplicationDetail.model_validate(
             self._application_or_404(application_id, current_user.id, self.repository)
         )

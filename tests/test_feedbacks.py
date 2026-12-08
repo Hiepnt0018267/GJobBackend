@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient
 from app.core.database import SessionLocal
 from app.main import app
 from app.models.feedback import FeedbackStatus, FeedbackTopic, UserFeedback
+from app.models.notification import Notification, NotificationTargetType, NotificationType
 from app.models.user import User, UserRole
 from app.services.feedback_service import _rate_limiter
 from auth_helpers import mark_email_verified
@@ -391,4 +392,123 @@ def test_admin_can_list_filter_paginate_and_update_status():
     missing_id = uuid.uuid4()
     assert client.get(f"/api/v1/admin/feedbacks/{missing_id}", headers=admin_headers).status_code == 404
     assert client.patch(f"/api/v1/admin/feedbacks/{missing_id}/status", json={"status": "RESOLVED"}, headers=admin_headers).status_code == 404
+
+
+def test_feedback_submission_commits_admin_notification_and_detail_marks_read():
+    admin = _create_user(UserRole.ADMIN)
+    candidate = _create_user(UserRole.CANDIDATE)
+    admin_id = uuid.UUID(admin["id"])
+    admin_headers = _headers(admin["token"])
+
+    # Establish baseline unread count before submitting feedback
+    baseline_res = client.get("/api/v1/notifications/unread-count", headers=admin_headers)
+    assert baseline_res.status_code == 200
+    baseline_count = baseline_res.json()["unread_count"]
+
+    payload = {
+        "topic": FeedbackTopic.JOB_NOTIFICATION.value,
+        "content": f"{MARKER} Kiem tra commit thong bao feedback cho admin.",
+        "rating": 5,
+    }
+    submit_res = client.post(
+        "/api/v1/feedbacks",
+        json=payload,
+        headers=_headers(candidate["token"]),
+    )
+    assert submit_res.status_code == 201, submit_res.text
+    feedback_id = uuid.UUID(submit_res.json()["id"])
+
+    # Verify Notification was committed immediately (WITHOUT triggering _sync_admin_feedback_notifications)
+    db = SessionLocal()
+    notif = (
+        db.query(Notification)
+        .filter(
+            Notification.user_id == admin_id,
+            Notification.target_type == NotificationTargetType.FEEDBACK,
+            Notification.target_id == feedback_id,
+            Notification.type == NotificationType.FEEDBACK_RECEIVED,
+        )
+        .first()
+    )
+    assert notif is not None, "Feedback notification must be committed immediately on POST /api/v1/feedbacks"
+    assert notif.read_at is None
+    db.close()
+
+    # Unread count increments by exactly 1
+    after_submit_res = client.get("/api/v1/notifications/unread-count", headers=admin_headers)
+    assert after_submit_res.status_code == 200
+    assert after_submit_res.json()["unread_count"] == baseline_count + 1
+
+    # Viewing feedback detail marks the notification read in DB and decrements unread count
+    detail_res = client.get(f"/api/v1/admin/feedbacks/{feedback_id}", headers=admin_headers)
+    assert detail_res.status_code == 200
+
+    db = SessionLocal()
+    refreshed = (
+        db.query(Notification)
+        .filter(
+            Notification.user_id == admin_id,
+            Notification.target_type == NotificationTargetType.FEEDBACK,
+            Notification.target_id == feedback_id,
+        )
+        .first()
+    )
+    assert refreshed is not None
+    assert refreshed.read_at is not None
+    db.close()
+
+    after_read_res = client.get("/api/v1/notifications/unread-count", headers=admin_headers)
+    assert after_read_res.status_code == 200
+    assert after_read_res.json()["unread_count"] == baseline_count
+
+
+def test_recruiter_feedback_with_recruiter_topic_creates_role_labeled_admin_notification():
+    admin = _create_user(UserRole.ADMIN)
+    recruiter = _create_user(UserRole.RECRUITER)
+    admin_id = uuid.UUID(admin["id"])
+
+    payload = {
+        "topic": FeedbackTopic.JOB_POSTING.value,
+        "content": f"{MARKER} Dang tin tuyen dung muot, de xuat them mau mo ta cong viec.",
+        "rating": 5,
+    }
+    submit_res = client.post(
+        "/api/v1/feedbacks",
+        json=payload,
+        headers=_headers(recruiter["token"]),
+    )
+    assert submit_res.status_code == 201, submit_res.text
+    feedback_id = uuid.UUID(submit_res.json()["id"])
+    assert submit_res.json()["topic"] == FeedbackTopic.JOB_POSTING.value
+
+    db = SessionLocal()
+    notif = (
+        db.query(Notification)
+        .filter(
+            Notification.user_id == admin_id,
+            Notification.target_type == NotificationTargetType.FEEDBACK,
+            Notification.target_id == feedback_id,
+        )
+        .first()
+    )
+    assert notif is not None
+    assert "Đăng & quản lý tin tuyển dụng" in notif.title
+    assert notif.message.startswith("[Nhà tuyển dụng] ")
+    db.close()
+
+
+def test_recruiter_profile_company_id_opens_public_company_page():
+    recruiter = _create_user(UserRole.RECRUITER)
+    profile_res = client.get("/api/v1/recruiters/me", headers=_headers(recruiter["token"]))
+    assert profile_res.status_code == 200, profile_res.text
+    profile_data = profile_res.json()
+    assert "company_id" in profile_data
+    assert profile_data["company_id"] != profile_data["id"]
+
+    # Public company endpoint must succeed with company_id (recruiter_profiles.id)
+    company_res = client.get(f"/api/v1/companies/{profile_data['company_id']}")
+    assert company_res.status_code == 200, company_res.text
+    assert company_res.json()["id"] == profile_data["company_id"]
+
+
 

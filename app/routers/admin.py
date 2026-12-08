@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -111,16 +111,18 @@ def get_job_for_admin(
 @router.patch("/jobs/{job_id}/approve", response_model=AdminJobResponse, summary="Approve a pending job")
 def approve_pending_job(
     job_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(require_role(UserRole.ADMIN)),
     db: Session = Depends(get_db),
 ):
-    return AdminJobService(db).approve_job(job_id, current_user)
+    return AdminJobService(db).approve_job(job_id, current_user, background_tasks=background_tasks)
 
 
 @router.patch("/jobs/{job_id}/reject", response_model=AdminJobResponse, summary="Reject a pending job")
 def reject_pending_job(
     job_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(require_role(UserRole.ADMIN)),
     db: Session = Depends(get_db),
 ):
-    return AdminJobService(db).reject_job(job_id, current_user)
+    return AdminJobService(db).reject_job(job_id, current_user, background_tasks=background_tasks)

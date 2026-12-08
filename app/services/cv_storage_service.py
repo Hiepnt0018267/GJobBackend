@@ -58,7 +58,7 @@ class CVStorageService:
 
     def _path_for_key(self, storage_key: str) -> Path:
         key = PurePosixPath(storage_key)
-        if key.is_absolute() or ".." in key.parts or key.parts[:1] not in {("cvs",), ("cv-images",), ("cv-template-thumbnails",), ("company-logos",)}:
+        if key.is_absolute() or ".." in key.parts or key.parts[:1] not in {("cvs",), ("cv-images",), ("cv-template-thumbnails",), ("company-logos",), ("user-avatars",)}:
             raise FileNotFoundError("Invalid stored CV asset.")
         resolved = (self.root / Path(*key.parts)).resolve()
         if self.root != resolved and self.root not in resolved.parents:
@@ -255,6 +255,69 @@ class CVStorageService:
 
     def delete_company_logo(self, recruiter_id: uuid.UUID) -> None:
         self.delete_file(f"company-logos/{recruiter_id}/logo.webp")
+
+    async def store_user_avatar(self, user_id: uuid.UUID, upload: UploadFile) -> str:
+        filename = self._safe_original_filename(upload.filename)
+        extension = Path(filename).suffix.lower()
+        expected = self._PHOTO_FORMATS.get(extension)
+        if expected is None:
+            await upload.close()
+            raise CVFileValidationError("Only JPG, JPEG, PNG, and WEBP images are accepted.")
+        declared_mime = (upload.content_type or "").split(";", 1)[0].strip().lower()
+        if declared_mime != expected[0]:
+            await upload.close()
+            raise CVFileValidationError("The image extension and declared content type do not match.")
+        temporary_path, _ = await self._write_upload(upload, settings.CV_PHOTO_MAX_BYTES)
+        try:
+            try:
+                with Image.open(temporary_path) as image:
+                    image.verify()
+                with Image.open(temporary_path) as image:
+                    if image.format != expected[1]:
+                        raise CVFileValidationError("The image content does not match its file type.")
+                    if image.width > settings.CV_PHOTO_MAX_DIMENSION or image.height > settings.CV_PHOTO_MAX_DIMENSION:
+                        raise CVFileValidationError("The image dimensions exceed the allowed limit.")
+                    oriented = ImageOps.exif_transpose(image)
+                    if oriented.mode in ("RGBA", "LA") or (oriented.mode == "P" and "transparency" in oriented.info):
+                        rgba = oriented.convert("RGBA")
+                        background = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+                        alpha_composite = Image.alpha_composite(background, rgba)
+                        normalized = alpha_composite.convert("RGB")
+                    else:
+                        normalized = oriented.convert("RGB")
+
+                    min_dim = min(normalized.width, normalized.height)
+                    left = (normalized.width - min_dim) // 2
+                    top = (normalized.height - min_dim) // 2
+                    cropped = normalized.crop((left, top, left + min_dim, top + min_dim))
+                    if cropped.width > 500:
+                        cropped = cropped.resize((500, 500), Image.Resampling.LANCZOS)
+
+                    buffer = BytesIO()
+                    cropped.save(buffer, format="WEBP", quality=88, method=6)
+            except CVFileValidationError:
+                raise
+            except (OSError, UnidentifiedImageError, ValueError) as exc:
+                raise CVFileValidationError("The uploaded image is invalid.") from exc
+
+            key = f"user-avatars/{user_id}/avatar.webp"
+            destination = self._path_for_key(key)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            temp_dest = destination.with_suffix(f".tmp.{uuid.uuid4().hex}")
+            try:
+                temp_dest.write_bytes(buffer.getvalue())
+                temp_dest.replace(destination)
+            finally:
+                temp_dest.unlink(missing_ok=True)
+            return key
+        finally:
+            temporary_path.unlink(missing_ok=True)
+
+    def get_user_avatar_path(self, user_id: uuid.UUID) -> Path:
+        return self.get_file_path(f"user-avatars/{user_id}/avatar.webp")
+
+    def delete_user_avatar(self, user_id: uuid.UUID) -> None:
+        self.delete_file(f"user-avatars/{user_id}/avatar.webp")
 
     def get_file_path(self, storage_key: str | None) -> Path:
         if not storage_key:

@@ -8,6 +8,8 @@ from app.schemas.auth import (
     EmailRequest,
     LoginRequest,
     LoginResponse,
+    RefreshTokenRequest,
+    RefreshTokenResponse,
     MessageResponse,
     RegisterRequest,
     RegisterResponse,
@@ -51,6 +53,17 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
     service = AuthService(db)
     return service.login(payload)
+
+
+@router.post(
+    "/refresh",
+    response_model=RefreshTokenResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Refresh access token and rotate refresh token",
+)
+def refresh_token(payload: RefreshTokenRequest, db: Session = Depends(get_db)):
+    service = AuthService(db)
+    return service.refresh_token(payload.refresh_token)
 
 
 @router.post("/resend-verification", response_model=MessageResponse, status_code=status.HTTP_202_ACCEPTED)

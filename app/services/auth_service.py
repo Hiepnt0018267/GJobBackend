@@ -1,10 +1,11 @@
 import hashlib
 import logging
 import secrets
+import uuid
 from datetime import datetime, timedelta, timezone
 
-from fastapi import status
-from sqlalchemy import select
+from fastapi import HTTPException, status
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.auth_errors import raise_auth_error
@@ -13,16 +14,26 @@ from app.core.config import settings
 from app.core.security import (
     PasswordPolicyError,
     create_access_token,
+    create_refresh_token,
+    decode_refresh_token,
     hash_password,
+    hash_token,
     validate_password_policy,
     verify_password,
 )
 from app.models.auth_token import EmailVerificationToken, PasswordResetToken
 from app.models.notification import NotificationType
+from app.models.refresh_token import UserRefreshToken
 from app.models.user import User, UserRole
 from app.repositories.auth_token_repository import AuthTokenRepository
 from app.repositories.user_repository import UserRepository
-from app.schemas.auth import LoginRequest, LoginResponse, RegisterRequest, UserPublic
+from app.schemas.auth import (
+    LoginRequest,
+    LoginResponse,
+    RefreshTokenResponse,
+    RegisterRequest,
+    UserPublic,
+)
 from app.services.email_service import EmailService
 from app.services.notification_event_service import NotificationEventService
 
@@ -76,6 +87,32 @@ class AuthService:
         self._deliver_verification(user.email, raw_token)
         return user
 
+    def issue_tokens(
+        self, user: User, family_id: uuid.UUID | None = None
+    ) -> tuple[str, str, UserRefreshToken]:
+        now = self._now()
+        fam_id = family_id or uuid.uuid4()
+        access_token = create_access_token(
+            data={"sub": str(user.id), "role": user.role.value, "auth_version": user.auth_version}
+        )
+        refresh_token = create_refresh_token(
+            data={"sub": str(user.id), "family_id": str(fam_id), "auth_version": user.auth_version}
+        )
+        token_hash = hash_token(refresh_token)
+        expires_at = now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+
+        record = UserRefreshToken(
+            user_id=user.id,
+            token_hash=token_hash,
+            family_id=fam_id,
+            expires_at=expires_at,
+            created_at=now,
+        )
+        self.db.add(record)
+        self.db.commit()
+        self.db.refresh(record)
+        return access_token, refresh_token, record
+
     def login(self, payload: LoginRequest) -> LoginResponse:
         user = self.repo.get_by_email(payload.email)
         if not user or user.password_hash is None or not verify_password(payload.password, user.password_hash):
@@ -85,8 +122,135 @@ class AuthService:
         if user.role is not UserRole.ADMIN and not user.email_verified:
             raise_auth_error(status.HTTP_403_FORBIDDEN, "EMAIL_NOT_VERIFIED", "Email address has not been verified.")
 
-        token = create_access_token(data={"sub": str(user.id), "role": user.role.value, "auth_version": user.auth_version})
-        return LoginResponse(access_token=token, token_type="bearer", user=UserPublic.model_validate(user))
+        access_token, refresh_token, _ = self.issue_tokens(user)
+        return LoginResponse(
+            access_token=access_token,
+            refresh_token=refresh_token,
+            token_type="bearer",
+            user=UserPublic.model_validate(user),
+        )
+
+    def refresh_token(self, raw_token: str) -> RefreshTokenResponse:
+        now = self._now()
+        payload = decode_refresh_token(raw_token)
+        if payload is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.",
+            )
+
+        user_id_str = payload.get("sub")
+        family_id_str = payload.get("family_id")
+        auth_version = payload.get("auth_version")
+
+        if not user_id_str or not family_id_str:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Dữ liệu phiên đăng nhập không hợp lệ.",
+            )
+
+        try:
+            user_id = uuid.UUID(user_id_str)
+            family_id = uuid.UUID(family_id_str)
+        except ValueError:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Dữ liệu phiên đăng nhập không hợp lệ.",
+            )
+
+        user = self.repo.get_by_id(user_id)
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Người dùng không còn tồn tại trong hệ thống.",
+            )
+
+        if not user.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Tài khoản hiện đang bị tạm khóa. Vui lòng liên hệ quản trị viên.",
+            )
+
+        if auth_version != user.auth_version:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Phiên đăng nhập không còn hiệu lực. Vui lòng đăng nhập lại.",
+            )
+
+        thash = hash_token(raw_token)
+        record = self.db.scalar(
+            select(UserRefreshToken)
+            .where(UserRefreshToken.token_hash == thash)
+            .with_for_update()
+        )
+
+        if record is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Phiên đăng nhập không tồn tại hoặc đã bị hủy.",
+            )
+
+        if record.expires_at <= now:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+            )
+
+        if record.is_revoked:
+            grace = settings.REFRESH_TOKEN_GRACE_PERIOD_SECONDS
+            if record.revoked_at is not None and (now - record.revoked_at).total_seconds() <= grace:
+                # Concurrent tab multi-tab grace window: reuse recent access token
+                new_access = create_access_token(
+                    data={"sub": str(user.id), "role": user.role.value, "auth_version": user.auth_version}
+                )
+                return RefreshTokenResponse(
+                    access_token=new_access,
+                    refresh_token=raw_token,
+                    token_type="bearer",
+                )
+
+            # Reuse attack detected! Revoke all tokens in family
+            self.db.execute(
+                update(UserRefreshToken)
+                .where(UserRefreshToken.family_id == record.family_id)
+                .values(is_revoked=True, revoked_at=now)
+            )
+            self.db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Phát hiện phiên truy cập bất thường. Để bảo vệ tài khoản, vui lòng đăng nhập lại.",
+            )
+
+        # Normal rotation:
+        record.is_revoked = True
+        record.revoked_at = now
+
+        new_access = create_access_token(
+            data={"sub": str(user.id), "role": user.role.value, "auth_version": user.auth_version}
+        )
+        new_refresh = create_refresh_token(
+            data={"sub": str(user.id), "family_id": str(record.family_id), "auth_version": user.auth_version}
+        )
+        new_hash = hash_token(new_refresh)
+        new_expires = now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+
+        new_record = UserRefreshToken(
+            user_id=user.id,
+            token_hash=new_hash,
+            family_id=record.family_id,
+            expires_at=new_expires,
+            created_at=now,
+        )
+        self.db.add(new_record)
+        self.db.flush()
+        record.replaced_by_token_id = new_record.id
+        self.db.commit()
+
+        return RefreshTokenResponse(
+            access_token=new_access,
+            refresh_token=new_refresh,
+            token_type="bearer",
+        )
 
     def resend_verification(self, email: str) -> str:
         user = self.repo.get_by_email(email)

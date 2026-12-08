@@ -28,7 +28,8 @@ class RecruiterService:
     def _response(user: User, profile: RecruiterProfile) -> RecruiterProfileResponse:
         missing_fields = missing_recruiter_profile_fields(user, profile)
         return RecruiterProfileResponse(
-            id=user.id, email=user.email, full_name=user.full_name, phone=user.phone,
+            id=user.id, company_id=profile.id, email=user.email, full_name=user.full_name, phone=user.phone,
+            avatar_url=user.avatar_url,
             company_name=profile.company_name, company_website=profile.company_website,
             company_description=profile.company_description, company_address=profile.company_address,
             company_logo_url=profile.company_logo_url, industry=profile.industry,

@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, BackgroundTasks, Depends, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -17,7 +17,13 @@ router = APIRouter(prefix="/jobs", tags=["Job Applications"])
 def submit_application(
     job_id: uuid.UUID,
     payload: JobApplicationCreate,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(require_role(UserRole.CANDIDATE)),
     db: Session = Depends(get_db),
 ):
-    return ApplicationService(db).submit_application(current_user, job_id, payload)
+    return ApplicationService(db).submit_application(
+        current_user,
+        job_id,
+        payload,
+        background_tasks=background_tasks,
+    )

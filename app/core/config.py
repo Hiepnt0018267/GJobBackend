@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     SECRET_KEY: str
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 14
+    REFRESH_TOKEN_GRACE_PERIOD_SECONDS: int = 15
     FRONTEND_BASE_URL: str = "http://localhost:5173"
     GOOGLE_CLIENT_ID: str | None = None
     GOOGLE_FLOW_TOKEN_TTL_MINUTES: int = Field(default=10, ge=5, le=30)

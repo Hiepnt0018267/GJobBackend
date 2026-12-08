@@ -14,8 +14,24 @@ class FeedbackTopic(StrEnum):
     AI_MATCHING = "AI_MATCHING"
     JOB_SEARCH = "JOB_SEARCH"
     JOB_NOTIFICATION = "JOB_NOTIFICATION"
+    JOB_POSTING = "JOB_POSTING"
+    CANDIDATE_MANAGEMENT = "CANDIDATE_MANAGEMENT"
+    SUBSCRIPTION_PAYMENT = "SUBSCRIPTION_PAYMENT"
     WEBSITE_UI_UX = "WEBSITE_UI_UX"
     OTHER = "OTHER"
+
+
+FEEDBACK_TOPIC_LABELS: dict[str, str] = {
+    FeedbackTopic.CV_TOOL.value: "Công cụ tạo CV",
+    FeedbackTopic.AI_MATCHING.value: "Tính năng AI Matching",
+    FeedbackTopic.JOB_SEARCH.value: "Tìm kiếm và lọc việc làm",
+    FeedbackTopic.JOB_NOTIFICATION.value: "Thông báo việc làm",
+    FeedbackTopic.JOB_POSTING.value: "Đăng & quản lý tin tuyển dụng",
+    FeedbackTopic.CANDIDATE_MANAGEMENT.value: "Quản lý & sàng lọc ứng viên",
+    FeedbackTopic.SUBSCRIPTION_PAYMENT.value: "Gói dịch vụ & thanh toán",
+    FeedbackTopic.WEBSITE_UI_UX.value: "Giao diện / Trải nghiệm web",
+    FeedbackTopic.OTHER.value: "Khác",
+}
 
 
 class FeedbackStatus(StrEnum):
