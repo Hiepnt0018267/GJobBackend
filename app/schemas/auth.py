@@ -87,6 +87,7 @@ class UserPublic(BaseModel):
     email: str
     full_name: str
     role: UserRole
+    avatar_url: str | None = None
     is_active: bool
     email_verified: bool
     email_verified_at: datetime | None
@@ -103,8 +104,19 @@ class RegisterResponse(BaseModel):
 
 class LoginResponse(BaseModel):
     access_token: str
+    refresh_token: str | None = None
     token_type: str = "bearer"
     user: UserPublic
+
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: str
+
+
+class RefreshTokenResponse(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
 
 
 class GoogleAuthenticatedResponse(LoginResponse):

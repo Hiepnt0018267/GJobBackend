@@ -1,4 +1,5 @@
 import logging
+import re
 import smtplib
 from email.message import EmailMessage
 from urllib.parse import urlencode
@@ -8,12 +9,19 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
+_HEADER_BREAKS_RE = re.compile(r"[\r\n]+")
+
+
+def _clean_header(value: str) -> str:
+    cleaned = _HEADER_BREAKS_RE.sub(" ", value or "")
+    return " ".join(cleaned.split())
+
 
 class EmailService:
-    """SMTP boundary for account-security mail.
+    """SMTP boundary for account-security and transactional application mail.
 
-    Missing local SMTP configuration is treated as a delivery failure, not as a
-    reason to roll back the already committed account/token transaction.
+    Missing local SMTP configuration is treated as a safe no-op (returns False),
+    never raising or rolling back committed database transactions.
     """
 
     def send_verification_email(self, to_email: str, raw_token: str) -> bool:
@@ -40,20 +48,37 @@ class EmailService:
             ),
         )
 
-    def send_email(self, *, to_email: str, subject: str, text: str) -> bool:
-        if not settings.MAIL_HOST or not settings.MAIL_FROM:
-            logger.warning("Account-security email skipped because SMTP is not configured.")
+    def send_email(
+        self,
+        *,
+        to_email: str,
+        subject: str,
+        text: str,
+        html: str | None = None,
+    ) -> bool:
+        mail_host = (settings.MAIL_HOST or "").strip()
+        mail_from = (settings.MAIL_FROM or "").strip()
+        clean_recipient = _clean_header(to_email)
+
+        if not mail_host or not mail_from or not clean_recipient:
+            logger.warning("Transactional email skipped because SMTP is not configured.")
             return False
 
+        from_name = _clean_header(settings.MAIL_FROM_NAME or "GJob")
+        clean_From = f"{from_name} <{_clean_header(mail_from)}>"
+        clean_subject = _clean_header(subject)
+
         message = EmailMessage()
-        message["Subject"] = subject
-        message["From"] = f"{settings.MAIL_FROM_NAME} <{settings.MAIL_FROM}>"
-        message["To"] = to_email
+        message["Subject"] = clean_subject
+        message["From"] = clean_From
+        message["To"] = clean_recipient
         message.set_content(text)
+        if html:
+            message.add_alternative(html, subtype="html")
 
         try:
             with smtplib.SMTP(
-                settings.MAIL_HOST,
+                mail_host,
                 settings.MAIL_PORT,
                 timeout=settings.MAIL_TIMEOUT_SECONDS,
             ) as smtp:
@@ -64,7 +89,7 @@ class EmailService:
                 smtp.send_message(message)
             return True
         except Exception:
-            logger.exception("Account-security email delivery failed for recipient domain.")
+            logger.exception("Transactional email delivery failed for recipient domain.")
             return False
 
     @staticmethod

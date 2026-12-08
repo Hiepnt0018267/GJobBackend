@@ -9,7 +9,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.models.feedback import FeedbackStatus, FeedbackTopic, UserFeedback
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.repositories.feedback_repository import FeedbackRepository
 from app.schemas.feedback import (
     FeedbackCreate,
@@ -125,23 +125,32 @@ class FeedbackService:
             updated_at=datetime.now(timezone.utc),
         )
         created = self.repository.create(feedback)
+        response = self._to_response(created)
 
         # Notify active administrators about new feedback
         try:
             event_service = NotificationEventService(self.db)
             sender_name = current_user.full_name if current_user else None
+            sender_role = (
+                current_user.role.value
+                if current_user and hasattr(current_user.role, "value")
+                else (str(current_user.role) if current_user and current_user.role else None)
+            )
+            topic_value = created.topic.value if hasattr(created.topic, "value") else str(created.topic)
             event_service.create_feedback_admin_notifications(
                 feedback_id=created.id,
-                topic=created.topic.value,
+                topic=topic_value,
                 content=created.content,
                 rating=created.rating,
                 sender_name=sender_name,
+                sender_role=sender_role,
             )
+            self.db.commit()
         except Exception:
             # Notification dispatch error should not block feedback submission
-            pass
+            self.db.rollback()
 
-        return self._to_response(created)
+        return response
 
     def list_feedbacks(
         self,

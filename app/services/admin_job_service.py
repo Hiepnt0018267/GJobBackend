@@ -1,7 +1,7 @@
 import math
 import uuid
 
-from fastapi import HTTPException, status
+from fastapi import BackgroundTasks, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.models.admin_audit_log import AdminAuditLog
@@ -13,17 +13,25 @@ from app.repositories.admin_job_repository import AdminJobRepository
 from app.repositories.admin_audit_log_repository import AdminAuditLogRepository
 from app.repositories.company_follow_repository import CompanyFollowRepository
 from app.repositories.job_repository import JobRepository
+from app.repositories.user_repository import UserRepository
 from app.schemas.admin_job import AdminJobListResponse, AdminJobResponse
 from app.schemas.job import JobResponse, JobTaxonomyReferenceResponse
+from app.services.application_email_service import ApplicationEmailService
 from app.services.notification_event_service import NotificationEventService
 
 
 class AdminJobService:
-    def __init__(self, db: Session) -> None:
+    def __init__(
+        self,
+        db: Session,
+        application_email_service: ApplicationEmailService | None = None,
+    ) -> None:
         self.repository = AdminJobRepository(db)
         self.audit_repository = AdminAuditLogRepository(db)
         self.company_follow_repository = CompanyFollowRepository(db)
+        self.user_repository = UserRepository(db)
         self.notification_events = NotificationEventService(db)
+        self.application_email_service = application_email_service or ApplicationEmailService()
 
     def list_jobs(
         self,
@@ -48,23 +56,35 @@ class AdminJobService:
     def get_job(self, job_id: uuid.UUID) -> AdminJobResponse:
         return self._to_response(self._get_job_or_404(job_id))
 
-    def approve_job(self, job_id: uuid.UUID, current_user: User) -> AdminJobResponse:
+    def approve_job(
+        self,
+        job_id: uuid.UUID,
+        current_user: User,
+        background_tasks: BackgroundTasks | None = None,
+    ) -> AdminJobResponse:
         return self._to_response(
             self._transition_pending_job(
                 job_id,
                 JobStatus.APPROVED,
                 "Only pending jobs can be approved.",
                 current_user,
+                background_tasks=background_tasks,
             )
         )
 
-    def reject_job(self, job_id: uuid.UUID, current_user: User) -> AdminJobResponse:
+    def reject_job(
+        self,
+        job_id: uuid.UUID,
+        current_user: User,
+        background_tasks: BackgroundTasks | None = None,
+    ) -> AdminJobResponse:
         return self._to_response(
             self._transition_pending_job(
                 job_id,
                 JobStatus.REJECTED,
                 "Only pending jobs can be rejected.",
                 current_user,
+                background_tasks=background_tasks,
             )
         )
 
@@ -180,6 +200,7 @@ class AdminJobService:
         target_status: JobStatus,
         conflict_detail: str,
         current_user: User,
+        background_tasks: BackgroundTasks | None = None,
     ) -> Job:
         try:
             job = self.repository.transition_pending_job(job_id, target_status)
@@ -188,6 +209,16 @@ class AdminJobService:
                     target_status is JobStatus.APPROVED
                     and self._is_first_time_approval(job.id)
                 )
+
+                recruiter_email: str | None = None
+                if job.recruiter_id is not None:
+                    recruiter = self.user_repository.get_by_id(job.recruiter_id)
+                    if recruiter is not None and recruiter.is_active and recruiter.email:
+                        recruiter_email = str(recruiter.email)
+
+                job_id_str = str(job.id)
+                job_title_str = str(job.title)
+                company_name_str = str(job.company_name) if job.company_name else None
 
                 self.audit_repository.add(
                     admin_user_id=current_user.id,
@@ -212,6 +243,25 @@ class AdminJobService:
                     self._notify_company_followers_new_job(job)
 
                 self.repository.commit()
+
+                if recruiter_email:
+                    email_kwargs = {
+                        "job_id": job_id_str,
+                        "recruiter_email": recruiter_email,
+                        "company_name": company_name_str,
+                        "job_title": job_title_str,
+                        "status": target_status.value,
+                    }
+                    if background_tasks is not None:
+                        background_tasks.add_task(
+                            self.application_email_service.send_recruiter_job_moderation_email,
+                            **email_kwargs,
+                        )
+                    else:
+                        self.application_email_service.send_recruiter_job_moderation_email(
+                            **email_kwargs
+                        )
+
                 return job
         except Exception:
             self.repository.rollback()

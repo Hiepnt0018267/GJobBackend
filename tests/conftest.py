@@ -109,6 +109,15 @@ def isolate_ranking_lifecycle(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "ranking_cache_root", str(tmp_path / "ranking"))
 
 
+@pytest.fixture(autouse=True)
+def isolate_live_smtp(monkeypatch):
+    """Never contact a real SMTP server during automated pytest runs.
+
+    Dedicated email tests explicitly configure mock MAIL_HOST + fake SMTP or spies.
+    """
+    monkeypatch.setattr(settings, "MAIL_HOST", None)
+
+
 def pytest_sessionfinish() -> None:
     app.dependency_overrides.pop(database_module.get_db, None)
     test_engine.dispose()

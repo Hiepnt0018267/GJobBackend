@@ -7,9 +7,11 @@ from pydantic import BaseModel, Field, field_validator
 
 class RecruiterProfileResponse(BaseModel):
     id: uuid.UUID
+    company_id: uuid.UUID
     email: str
     full_name: str
     phone: Optional[str]
+    avatar_url: Optional[str] = None
     company_name: Optional[str]
     company_website: Optional[str]
     company_description: Optional[str]

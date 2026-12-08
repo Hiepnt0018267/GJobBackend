@@ -182,8 +182,13 @@ class GoogleAuthService:
             raise_auth_error(403, "ACCOUNT_DEACTIVATED", "This account has been deactivated.")
 
     def _authenticated(self, user: User) -> GoogleAuthenticatedResponse:
-        token = create_access_token({"sub": str(user.id), "role": user.role.value, "auth_version": user.auth_version})
-        return GoogleAuthenticatedResponse(access_token=token, user=UserPublic.model_validate(user))
+        from app.services.auth_service import AuthService
+        access_token, refresh_token, _ = AuthService(self.db).issue_tokens(user)
+        return GoogleAuthenticatedResponse(
+            access_token=access_token,
+            refresh_token=refresh_token,
+            user=UserPublic.model_validate(user),
+        )
 
     def _issue_flow(self, purpose: str, subject: str, email: str, **extra) -> str:
         now = self._now()

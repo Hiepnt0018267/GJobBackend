@@ -6,6 +6,7 @@ from typing import Literal
 from sqlalchemy.orm import Session
 
 from app.models.application import JobApplicationStatus
+from app.models.feedback import FEEDBACK_TOPIC_LABELS
 from app.models.notification import NotificationTargetType, NotificationType
 from app.repositories.user_repository import UserRepository
 from app.services.notification_service import NotificationService
@@ -275,20 +276,20 @@ class NotificationEventService:
         content: str,
         rating: int,
         sender_name: str | None = None,
+        sender_role: str | None = None,
     ) -> int:
-        _topic_labels = {
-            "CV_TOOL": "Công cụ tạo CV",
-            "AI_MATCHING": "Tính năng AI Matching",
-            "JOB_SEARCH": "Tìm kiếm và lọc việc làm",
-            "JOB_NOTIFICATION": "Thông báo việc làm",
-            "WEBSITE_UI_UX": "Giao diện / Trải nghiệm web",
-            "OTHER": "Khác",
-        }
-        topic_label = _topic_labels.get(topic, topic)
+        topic_label = FEEDBACK_TOPIC_LABELS.get(topic, topic)
         title = f"Góp ý sản phẩm: {topic_label}"
+        role_prefix = (
+            "[Nhà tuyển dụng] "
+            if sender_role == "RECRUITER"
+            else "[Ứng viên] "
+            if sender_role == "CANDIDATE"
+            else ""
+        )
         sender_label = sender_name.strip() if sender_name and sender_name.strip() else "Khách vãng lai"
         safe_content = _sanitize_plain_text(content, max_length=500, fallback="Nội dung góp ý")
-        message = f"{sender_label} ({rating}⭐): {safe_content}"
+        message = f"{role_prefix}{sender_label} ({rating}⭐): {safe_content}"
         return self.notification_service.create_notifications_for_existing_recipients(
             self.user_repository.list_active_admin_ids(),
             NotificationType.FEEDBACK_RECEIVED,

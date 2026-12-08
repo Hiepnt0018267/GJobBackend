@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime, timezone
+from typing import Literal
 
 from sqlalchemy import exists, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -93,13 +94,27 @@ class NotificationRepository:
         page: int,
         page_size: int,
         unread_only: bool,
+        read_status: Literal["all", "unread", "read"] | None = None,
+        types: list[NotificationType] | None = None,
+        created_from: datetime | None = None,
+        created_to: datetime | None = None,
     ) -> tuple[list[Notification], int]:
         filters = [
             Notification.user_id == user_id,
             self._visible_to_recipient(),
         ]
-        if unread_only:
+        effective_read_status = read_status or ("unread" if unread_only else "all")
+        if effective_read_status == "unread":
             filters.append(Notification.read_at.is_(None))
+        elif effective_read_status == "read":
+            filters.append(Notification.read_at.is_not(None))
+
+        if types:
+            filters.append(Notification.type.in_(list(dict.fromkeys(types))))
+        if created_from is not None:
+            filters.append(Notification.created_at >= created_from)
+        if created_to is not None:
+            filters.append(Notification.created_at <= created_to)
 
         total = self.db.scalar(
             select(func.count(Notification.id)).where(*filters)

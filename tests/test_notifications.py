@@ -390,3 +390,84 @@ def test_authentication_and_no_public_creation_endpoint():
         for parameter in openapi["paths"][BASE]["get"]["parameters"]
     }
     assert "user_id" not in list_parameters
+
+
+def test_list_notifications_filters_by_read_status_types_and_time_range():
+    user = _create_user(UserRole.CANDIDATE)
+    now = datetime.now(timezone.utc)
+    recent = now - timedelta(days=3)
+    mid = now - timedelta(days=20)
+    old = now - timedelta(days=90)
+
+    db = SessionLocal()
+    try:
+        db.add_all(
+            [
+                Notification(
+                    user_id=user.id,
+                    type=NotificationType.COMPANY_NEW_JOB,
+                    title="recent-company-unread",
+                    message="FPT co viec moi",
+                    created_at=recent,
+                    read_at=None,
+                ),
+                Notification(
+                    user_id=user.id,
+                    type=NotificationType.APPLICATION_STATUS_CHANGED,
+                    title="mid-app-read",
+                    message="Ho so da vao danh sach uu tien",
+                    created_at=mid,
+                    read_at=mid + timedelta(hours=1),
+                ),
+                Notification(
+                    user_id=user.id,
+                    type=NotificationType.SYSTEM,
+                    title="old-system-read",
+                    message="Thong bao he thong cu",
+                    created_at=old,
+                    read_at=old + timedelta(hours=1),
+                ),
+            ]
+        )
+        db.commit()
+    finally:
+        db.close()
+
+    read_resp = client.get(
+        BASE, params={"read_status": "read"}, headers=_headers(user.id)
+    )
+    assert read_resp.status_code == 200
+    assert [item["title"] for item in read_resp.json()["items"]] == [
+        "mid-app-read",
+        "old-system-read",
+    ]
+
+    type_resp = client.get(
+        BASE,
+        params={"read_status": "all", "types": [NotificationType.COMPANY_NEW_JOB.value]},
+        headers=_headers(user.id),
+    )
+    assert type_resp.status_code == 200
+    assert [item["title"] for item in type_resp.json()["items"]] == ["recent-company-unread"]
+
+    range_resp = client.get(
+        BASE,
+        params={
+            "read_status": "read",
+            "created_from": (now - timedelta(days=30)).isoformat(),
+            "created_to": now.isoformat(),
+        },
+        headers=_headers(user.id),
+    )
+    assert range_resp.status_code == 200
+    assert [item["title"] for item in range_resp.json()["items"]] == ["mid-app-read"]
+
+    invalid_range = client.get(
+        BASE,
+        params={
+            "created_from": now.isoformat(),
+            "created_to": (now - timedelta(days=5)).isoformat(),
+        },
+        headers=_headers(user.id),
+    )
+    assert invalid_range.status_code == 422
