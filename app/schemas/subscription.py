@@ -3,8 +3,6 @@ import uuid
 from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from enum import Enum
-from enum import Enum
-from enum import Enum
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -260,44 +258,7 @@ class EffectiveSubscriptionResponse(BaseModel):
 class RecruiterFeature(str, Enum):
     AI_CANDIDATE_RANKING = "AI_CANDIDATE_RANKING"
     DETAILED_CV_JD_MATCH = "DETAILED_CV_JD_MATCH"
-
-
-class RecruiterEffectiveSubscriptionResponse(EffectiveSubscriptionResponse):
-    entitlements: dict[RecruiterFeature, bool]
-
-
-class RecruiterPlanFeatureResponse(BaseModel):
-    key: RecruiterFeature
-    label: str
-    included: bool
-
-
-class RecruiterPlanCatalogItem(SubscriptionPlanResponse):
-    features: list[RecruiterPlanFeatureResponse]
-
-
-class RecruiterFeature(str, Enum):
-    AI_CANDIDATE_RANKING = "AI_CANDIDATE_RANKING"
-    DETAILED_CV_JD_MATCH = "DETAILED_CV_JD_MATCH"
-
-
-class RecruiterEffectiveSubscriptionResponse(EffectiveSubscriptionResponse):
-    entitlements: dict[RecruiterFeature, bool]
-
-
-class RecruiterPlanFeatureResponse(BaseModel):
-    key: RecruiterFeature
-    label: str
-    included: bool
-
-
-class RecruiterPlanCatalogItem(SubscriptionPlanResponse):
-    features: list[RecruiterPlanFeatureResponse]
-
-
-class RecruiterFeature(str, Enum):
-    AI_CANDIDATE_RANKING = "AI_CANDIDATE_RANKING"
-    DETAILED_CV_JD_MATCH = "DETAILED_CV_JD_MATCH"
+    TALENT_SEARCH_CONNECT = "TALENT_SEARCH_CONNECT"
 
 
 class RecruiterEffectiveSubscriptionResponse(EffectiveSubscriptionResponse):

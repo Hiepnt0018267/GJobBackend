@@ -55,6 +55,13 @@ from app.models.auth_token import EmailVerificationToken, GoogleFlowToken, Passw
 from app.models.user_identity import IdentityProvider, UserIdentity
 from app.models.feedback import UserFeedback, FeedbackTopic, FeedbackStatus
 from app.models.refresh_token import UserRefreshToken
+from app.models.candidate_public_profile import CandidatePublicProfile
+from app.models.connect import (
+    ConnectConversation,
+    ConnectConversationStatus,
+    ConnectMessage,
+    ConnectSourceType,
+)
 
 __all__ = [
     "User", "UserRole", "RecruiterProfile", "Job", "JobStatus", "EmploymentType",
@@ -74,4 +81,9 @@ __all__ = [
     "EmailVerificationToken", "PasswordResetToken", "GoogleFlowToken", "IdentityProvider", "UserIdentity",
     "UserFeedback", "FeedbackTopic", "FeedbackStatus",
     "UserRefreshToken",
+    "CandidatePublicProfile",
+    "ConnectConversation",
+    "ConnectMessage",
+    "ConnectSourceType",
+    "ConnectConversationStatus",
 ]

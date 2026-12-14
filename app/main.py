@@ -28,6 +28,9 @@ from app.routers.account import router as account_router
 from app.routers.company_follows import router as company_follows_router
 from app.routers.public_companies import router as public_companies_router
 from app.routers.feedbacks import router as feedbacks_router
+from app.routers.candidate_public_profile import router as candidate_public_profile_router
+from app.routers.recruiter_talents import router as recruiter_talents_router
+from app.routers.connect import router as connect_router
 
 app = FastAPI(
     title="GJob Backend API",
@@ -77,6 +80,9 @@ app.include_router(account_router, prefix="/api/v1")
 app.include_router(company_follows_router, prefix="/api/v1")
 app.include_router(public_companies_router, prefix="/api/v1")
 app.include_router(feedbacks_router, prefix="/api/v1")
+app.include_router(candidate_public_profile_router, prefix="/api/v1")
+app.include_router(recruiter_talents_router, prefix="/api/v1")
+app.include_router(connect_router, prefix="/api/v1")
 
 
 

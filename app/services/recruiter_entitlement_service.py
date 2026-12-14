@@ -15,6 +15,7 @@ from app.services.subscription_service import SubscriptionService
 FEATURE_LABELS: dict[RecruiterFeature, str] = {
     RecruiterFeature.AI_CANDIDATE_RANKING: "Xếp hạng ứng viên bằng AI",
     RecruiterFeature.DETAILED_CV_JD_MATCH: "Phân tích chi tiết CV và công việc",
+    RecruiterFeature.TALENT_SEARCH_CONNECT: "Tìm kiếm ứng viên công khai & GJob Connect",
 }
 
 PLAN_FEATURES: dict[str, frozenset[RecruiterFeature]] = {

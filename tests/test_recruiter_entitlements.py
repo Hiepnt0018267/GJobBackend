@@ -102,6 +102,7 @@ def test_current_subscription_and_catalog_expose_authoritative_features() -> Non
     assert current.json()["entitlements"] == {
         "AI_CANDIDATE_RANKING": False,
         "DETAILED_CV_JD_MATCH": False,
+        "TALENT_SEARCH_CONNECT": False,
     }
 
     catalog = client.get("/api/v1/recruiter/subscription-plans", headers=_headers(token))
