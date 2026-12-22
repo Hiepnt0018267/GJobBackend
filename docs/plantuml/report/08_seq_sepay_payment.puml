@@ -1,0 +1,51 @@
+@startuml
+title Biểu đồ trình tự: Thanh toán gói dịch vụ qua VietQR và SePay Webhook
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam dpi 180
+
+actor "Nhà tuyển dụng" as Rec
+participant "Frontend\n(Payment Page)" as FE
+participant "FastAPI\nPaymentRouter" as Router
+participant "PaymentService" as Svc
+database "PostgreSQL" as DB
+participant "Ngân hàng &\nSePay" as SePay
+
+Rec -> FE : Chọn gói trả phí & nhấn "Thanh toán"
+FE -> Router : POST /api/v1/payments/orders {plan_id}
+activate Router
+Router -> Svc : create_payment_order(recruiter_id, plan_id)
+activate Svc
+Svc -> DB : Lock Recruiter -> Plan -> Orders\nINSERT payment_orders (snapshot giá, TTL 30 phút)
+DB --> Svc : order_id, payment_code, amount_vnd
+Svc --> Router : Thông tin chuyển khoản & URL VietQR
+deactivate Svc
+Router --> FE : 201 Created (hiển thị mã VietQR)
+deactivate Router
+
+Rec -> SePay : Quét mã VietQR & chuyển khoản ngân hàng
+FE -> Router : Polling định kỳ GET /api/v1/payments/orders/{id}
+
+SePay -> Router : POST /api/v1/payments/webhooks/sepay (raw body + HMAC)
+activate Router
+Router -> Router : Xác thực chữ ký HMAC trên raw bytes
+Router -> Svc : process_sepay_webhook(payload)
+activate Svc
+Svc -> DB : INSERT payment_transactions (UNIQUE provider_tx_id)
+Svc -> DB : Đối soát tài khoản nhận, số tiền, payment_code & trạng thái PENDING
+alt Giao dịch hợp lệ và khớp đơn
+  Svc -> DB : Atomic Commit: order=PAID\n+ kích hoạt recruiter_subscriptions + Notification
+  DB --> Svc : Committed
+else Lệch số tiền / quá hạn / không khớp
+  Svc -> DB : Ghi nhận disposition (AMOUNT_MISMATCH / UNMATCHED / EXPIRED)
+end
+Svc --> Router : 200 OK
+deactivate Svc
+Router --> SePay : 200 OK (Webhook acknowledged)
+deactivate Router
+
+FE -> Router : Polling GET /api/v1/payments/orders/{id}
+Router --> FE : 200 OK (status=PAID) -> Refetch quyền lợi gói
+@enduml

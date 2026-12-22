@@ -1,0 +1,38 @@
+@startuml
+title Biểu đồ trình tự: Đăng nhập hệ thống GJob
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam dpi 180
+
+actor "Người dùng" as User
+participant "FastAPI Route\nPOST /api/v1/auth/login" as Route
+participant "AuthService" as Svc
+participant "SQLAlchemy" as ORM
+database "PostgreSQL" as DB
+
+User -> Route : POST /api/v1/auth/login {email, password}
+activate Route
+Route -> Svc : authenticate(email, password)
+activate Svc
+Svc -> ORM : get_user_by_email(email)
+ORM -> DB : SELECT * FROM users WHERE email = :email
+DB --> ORM : user row
+ORM --> Svc : User object
+Svc -> Svc : verify password hash & trạng thái xác minh
+
+alt mật khẩu đúng và tài khoản hợp lệ
+  Svc -> Svc : generate JWT Access & Refresh Token
+  Svc -> ORM : lưu refresh_token hash
+  ORM -> DB : INSERT INTO user_refresh_tokens
+  DB --> ORM : OK
+  Svc --> Route : tokens, user info
+  Route --> User : 200 OK {access_token, refresh_token, user}
+else mật khẩu sai hoặc tài khoản không hợp lệ
+  Svc --> Route : AuthenticationError
+  Route --> User : 401 Unauthorized
+end
+deactivate Svc
+deactivate Route
+@enduml

@@ -1,0 +1,46 @@
+@startuml
+title Biểu đồ trình tự: Đăng tin tuyển dụng và Kiểm duyệt tin
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam dpi 180
+
+actor "Nhà tuyển dụng" as Rec
+actor "Quản trị viên" as Admin
+participant "FastAPI\nJob/Admin Router" as Router
+database "PostgreSQL" as DB
+participant "Precompute\nBGE-M3 Task" as Bg
+
+Rec -> Router : POST /api/v1/recruiters/jobs
+activate Router
+Router -> DB : Kiểm tra hồ sơ công ty hoàn thiện & hạn mức gói
+Router -> DB : INSERT jobs (status=PENDING) & job_skills
+DB --> Router : job_id
+Router -> Bg : BackgroundTask: chuẩn hóa JD & precompute embedding
+Router --> Rec : 201 Created (Chờ kiểm duyệt)
+deactivate Router
+
+Admin -> Router : GET /api/v1/admin/jobs?status=PENDING
+activate Router
+Router -> DB : Truy vấn danh sách tin chờ duyệt
+DB --> Router : Danh sách tin
+Router --> Admin : Hiển thị tin chờ duyệt
+deactivate Router
+
+alt Phê duyệt tin tuyển dụng
+  Admin -> Router : PATCH /api/v1/admin/jobs/{id}/approve
+  activate Router
+  Router -> DB : UPDATE status=APPROVED, ghi admin_audit_logs\n& tạo Notification cho NTD + người theo dõi
+  DB --> Router : OK
+  Router --> Admin : 200 OK (Tin đã công khai)
+  deactivate Router
+else Từ chối tin tuyển dụng
+  Admin -> Router : PATCH /api/v1/admin/jobs/{id}/reject {reason}
+  activate Router
+  Router -> DB : UPDATE status=REJECTED, lưu lý do & gửi Notification
+  DB --> Router : OK
+  Router --> Admin : 200 OK (Đã từ chối)
+  deactivate Router
+end
+@enduml

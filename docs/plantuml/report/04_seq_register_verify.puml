@@ -1,0 +1,52 @@
+@startuml
+title Biểu đồ trình tự: Đăng ký tài khoản, Xác minh Email và Google OAuth
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam dpi 180
+
+actor "Người dùng" as User
+participant "Frontend\n(React)" as FE
+participant "FastAPI\nAuthRouter" as Router
+participant "AuthService" as Svc
+participant "Email / Google\nService" as Ext
+database "PostgreSQL" as DB
+
+User -> FE : Nhập email, mật khẩu, chọn vai trò
+FE -> Router : POST /api/v1/auth/register
+activate Router
+Router -> Svc : register_user(payload)
+activate Svc
+Svc -> DB : Kiểm tra trùng email & INSERT users (is_verified=false)
+DB --> Svc : User & email_verification_token
+Svc -> Ext : Gửi email liên kết xác minh (SMTP)
+Svc --> Router : 201 Created
+deactivate Svc
+Router --> FE : Yêu cầu xác minh email
+deactivate Router
+
+User -> FE : Mở liên kết xác minh trong email
+FE -> Router : POST /api/v1/auth/verify-email {token}
+activate Router
+Router -> Svc : verify_email(token)
+activate Svc
+Svc -> DB : Xác thực token & UPDATE is_verified=true
+DB --> Svc : OK
+Svc --> Router : 200 OK
+deactivate Svc
+Router --> FE : Kích hoạt tài khoản thành công
+deactivate Router
+
+alt Đăng nhập / đăng ký bằng Google OAuth
+  User -> FE : Chọn "Tiếp tục với Google"
+  FE -> Router : POST /api/v1/auth/google {id_token}
+  activate Router
+  Router -> Ext : Xác minh Google ID Token
+  Ext --> Router : Thông tin email & sub hợp lệ
+  Router -> DB : Tìm/tạo user_identities & cấp JWT Access/Refresh Token
+  DB --> Router : Tokens + thông tin người dùng
+  Router --> FE : 200 OK {access_token, refresh_token}
+  deactivate Router
+end
+@enduml

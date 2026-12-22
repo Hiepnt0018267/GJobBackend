@@ -1,0 +1,52 @@
+@startuml
+title Biểu đồ trình tự: Ứng tuyển việc làm và đối chiếu CV–JD bằng AI
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam dpi 180
+
+actor "Ứng viên" as Cand
+participant "FastAPI Route\nPOST /api/v1/applications" as Route
+participant "ApplicationService" as AppSvc
+participant "CVJobMatchService\n(Baseline & Semantic)" as MatchSvc
+participant "SQLAlchemy" as ORM
+database "PostgreSQL" as DB
+participant "Ollama\n(BGE-M3)" as AI
+
+Cand -> Route : POST /api/v1/applications {job_id, cv_id}
+activate Route
+Route -> AppSvc : create_application(job_id, cv_id, candidate_id)
+activate AppSvc
+AppSvc -> ORM : kiểm tra tin đang mở, quyền sở hữu CV & chống nộp trùng
+ORM -> DB : SELECT jobs, cvs, job_applications
+DB --> ORM : dữ liệu hợp lệ
+ORM --> AppSvc : job, cv
+AppSvc -> ORM : INSERT INTO job_applications (status=SUBMITTED)
+ORM -> DB : INSERT job_applications & application_status_history
+DB --> ORM : application row
+ORM --> AppSvc : Application object
+AppSvc --> Route : ApplicationResponse
+deactivate AppSvc
+Route --> Cand : 201 Created {application_id, status}
+deactivate Route
+
+Cand -> Route : POST /api/v1/candidate/jobs/{job_id}/match {cv_id}
+activate Route
+Route -> MatchSvc : match_cv_with_job(cv_id, job_id)
+activate MatchSvc
+MatchSvc -> ORM : kiểm tra cache cv_job_matches theo fingerprint
+ORM -> DB : SELECT FROM cv_job_matches
+DB --> ORM : cache miss / stale
+MatchSvc -> MatchSvc : tạo văn bản chuẩn hóa loại PII\n& tính Baseline-v1 (kỹ năng khớp/thiếu)
+MatchSvc -> AI : POST /api/embed (bge-m3, ctx=8192, truncate=false)
+AI --> MatchSvc : vector CV & JD (1024 chiều)
+MatchSvc -> MatchSvc : tính raw cosine similarity [-1, 1]
+MatchSvc -> ORM : lưu kết quả dẫn xuất + fingerprint (không lưu vector thô)
+ORM -> DB : UPSERT INTO cv_job_matches
+DB --> ORM : OK
+MatchSvc --> Route : baseline_evidence + semantic_similarity
+deactivate MatchSvc
+Route --> Cand : 200 OK (hiển thị kết quả đối chiếu)
+deactivate Route
+@enduml

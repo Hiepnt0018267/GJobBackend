@@ -1,0 +1,46 @@
+@startuml
+title Biểu đồ trình tự: Tải lên và Phân tích CV bằng AI (Structured Extraction)
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam dpi 180
+
+actor "Ứng viên" as Cand
+participant "Frontend\n(CV Page)" as FE
+participant "FastAPI\nCVRouter" as Router
+participant "CVExtraction\nService" as Svc
+participant "AI Provider\n(Gemini/Ollama)" as AI
+database "PostgreSQL &\nLocal Storage" as DB
+
+Cand -> FE : Chọn tệp CV (PDF / DOCX)
+FE -> Router : POST /api/v1/candidate/cvs/upload
+activate Router
+Router -> DB : Kiểm tra MIME/size, lưu tệp & INSERT cvs (UPLOADED)
+DB --> Router : cv_id
+Router --> FE : 201 Created (CV gốc được bảo toàn)
+deactivate Router
+
+FE -> Router : POST /api/v1/candidate/cvs/{id}/extract
+activate Router
+Router -> Svc : extract_structured_cv(cv_id)
+activate Svc
+Svc -> Svc : Đọc văn bản trong RAM (PyMuPDF/docx)\n& kiểm tra token budget
+Svc -> AI : Gọi Structured Output (Pydantic Schema, temp=0)
+AI --> Svc : JSON 8 mục thông tin CV
+Svc -> Svc : Validate kết quả bằng Pydantic
+Svc -> DB : Lưu bản nháp vào cv_extractions
+DB --> Svc : extraction_id
+Svc --> Router : Kết quả trích xuất chờ rà soát
+deactivate Svc
+Router --> FE : 200 OK (hiển thị form kiểm tra)
+deactivate Router
+
+Cand -> FE : Kiểm tra, chỉnh sửa lỗi & nhấn "Xác nhận"
+FE -> Router : POST /api/v1/candidate/cvs/{id}/extractions/{eid}/confirm
+activate Router
+Router -> DB : Cập nhật 8 mục CV, ghi confirmed_at\n& kích hoạt precompute BGE-M3
+DB --> Router : OK
+Router --> FE : 200 OK (CV sẵn sàng so khớp)
+deactivate Router
+@enduml

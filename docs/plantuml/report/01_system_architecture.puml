@@ -1,0 +1,53 @@
+@startuml
+title GJob - Sơ đồ kiến trúc tổng thể hệ thống
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam dpi 180
+skinparam packageStyle rectangle
+skinparam componentStyle rectangle
+
+package "Tầng Giao diện (Frontend - React, TypeScript, Vite)" {
+  [Phân hệ Ứng viên] as FE_Cand
+  [Phân hệ Nhà tuyển dụng] as FE_Rec
+  [Phân hệ Quản trị viên] as FE_Admin
+  [Axios Client & WebSocket] as FE_Net
+}
+
+package "Tầng Xử lý nghiệp vụ (Backend - FastAPI Modular Monolith)" {
+  [Router & Security Middleware\n(JWT, RBAC, Ownership, HMAC)] as BE_Router
+  [Domain Services\n(Auth, Job, CV, Application, Payment, Connect)] as BE_Svc
+  [AI & Matching Services\n(Extraction, Privacy Mapper, Baseline-v1, Semantic-v1)] as BE_AI
+  [Repository & Provider Abstraction\n(SQLAlchemy ORM, Alembic)] as BE_Repo
+}
+
+package "Tầng Dữ liệu & Lưu trữ" {
+  database "PostgreSQL\n(37 bảng, 52 migrations)" as DB
+  folder "Local Storage &\nRanking Cache" as Storage
+}
+
+package "Dịch vụ AI & Tích hợp ngoài" {
+  [Ollama cục bộ\n(bge-m3, qwen3:8b)] as Ollama
+  [Google Gemini API] as Gemini
+  [Google Identity & SMTP] as AuthExt
+  [VietQR & SePay Webhook] as PayExt
+}
+
+FE_Cand --> FE_Net
+FE_Rec --> FE_Net
+FE_Admin --> FE_Net
+FE_Net --> BE_Router : HTTPS REST (/api/v1)\n& WebSocket
+
+BE_Router --> BE_Svc
+BE_Router --> BE_AI
+BE_Svc --> BE_Repo
+BE_AI --> BE_Repo
+
+BE_Repo --> DB
+BE_Repo --> Storage
+BE_AI --> Ollama
+BE_AI --> Gemini
+BE_Svc --> AuthExt
+BE_Svc --> PayExt
+@enduml

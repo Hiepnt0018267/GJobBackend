@@ -1,0 +1,189 @@
+@startuml
+title GJob - Sơ đồ lớp tổng quát hệ thống
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam dpi 180
+skinparam classAttributeIconSize 0
+hide circle
+
+class User {
+  - id : UUID
+  - email : String
+  - password_hash : String
+  - full_name : String
+  - role : Enum
+  - is_active : Boolean
+  - is_verified : Boolean
+  + register()
+  + login()
+  + update_profile()
+}
+
+class RecruiterProfile {
+  - id : UUID
+  - user_id : UUID
+  - company_name : String
+  - industry : String
+  - company_size : String
+  - website : String
+  - is_completed : Boolean
+  + complete_profile()
+  + update_logo()
+}
+
+class Job {
+  - id : UUID
+  - recruiter_id : UUID
+  - title : String
+  - description : Text
+  - requirements : Text
+  - salary_min : Numeric
+  - salary_max : Numeric
+  - location : String
+  - status : Enum
+  + submit_for_review()
+  + approve()
+  + reject()
+  + close()
+}
+
+class Skill {
+  - id : UUID
+  - name : String
+  - normalized_name : String
+}
+
+class CV {
+  - id : UUID
+  - candidate_id : UUID
+  - template_id : UUID
+  - source_type : Enum
+  - personal_info : JSONB
+  - skills : JSONB
+  - experience : JSONB
+  - file_path : String
+  - is_default : Boolean
+  + create_from_template()
+  + upload_file()
+  + set_default()
+}
+
+class CVExtraction {
+  - id : UUID
+  - cv_id : UUID
+  - status : Enum
+  - provider : String
+  - model_name : String
+  - structured_result : JSONB
+  - confirmed_at : DateTime
+  + extract()
+  + confirm()
+}
+
+class CVTemplate {
+  - id : UUID
+  - code : String
+  - name : String
+  - is_active : Boolean
+}
+
+class CVJobMatch {
+  - id : UUID
+  - cv_id : UUID
+  - job_id : UUID
+  - cv_fingerprint : String
+  - job_fingerprint : String
+  - baseline_result : JSONB
+  - semantic_similarity : Float
+  + compute_match()
+}
+
+class JobApplication {
+  - id : UUID
+  - job_id : UUID
+  - candidate_id : UUID
+  - cv_id : UUID
+  - status : Enum
+  - created_at : DateTime
+  + submit()
+  + update_status()
+  + withdraw()
+}
+
+class SubscriptionPlan {
+  - id : UUID
+  - code : String
+  - name : String
+  - price_vnd : Numeric
+  - billing_period : Enum
+  - entitlements : JSONB
+}
+
+class RecruiterSubscription {
+  - id : UUID
+  - recruiter_id : UUID
+  - plan_id : UUID
+  - source : Enum
+  - status : Enum
+  - expires_at : DateTime
+}
+
+class PaymentOrder {
+  - id : UUID
+  - recruiter_id : UUID
+  - plan_id : UUID
+  - payment_code : String
+  - amount_vnd : Numeric
+  - status : Enum
+  + generate_vietqr()
+}
+
+class PaymentTransaction {
+  - id : UUID
+  - order_id : UUID
+  - provider_tx_id : String
+  - amount : Numeric
+  - disposition : Enum
+  + reconcile()
+}
+
+class ConnectConversation {
+  - id : UUID
+  - job_id : UUID
+  - candidate_id : UUID
+  - recruiter_id : UUID
+  + send_message()
+}
+
+class Notification {
+  - id : UUID
+  - user_id : UUID
+  - type : String
+  - title : String
+  - is_read : Boolean
+  + mark_as_read()
+}
+
+User "1" -- "0..1" RecruiterProfile
+User "1" -- "0..*" Job : đăng tuyển
+User "1" -- "0..*" CV : sở hữu
+User "1" -- "0..*" JobApplication : nộp đơn
+User "1" -- "0..*" Notification : nhận
+User "1" -- "0..*" RecruiterSubscription
+User "1" -- "0..*" PaymentOrder
+User "1" -- "0..*" ConnectConversation
+
+Job "*" -- "*" Skill : yêu cầu
+Job "1" -- "0..*" JobApplication
+Job "1" -- "0..*" CVJobMatch
+CV "1" -- "0..*" CVExtraction
+CV "0..*" -- "0..1" CVTemplate
+CV "1" -- "0..*" CVJobMatch
+CV "1" -- "0..*" JobApplication
+
+SubscriptionPlan "1" -- "0..*" RecruiterSubscription
+SubscriptionPlan "1" -- "0..*" PaymentOrder
+PaymentOrder "1" -- "0..*" PaymentTransaction
+@enduml

@@ -1,0 +1,209 @@
+@startuml
+title GJob - Sơ đồ quan hệ thực thể tổng quát (ERD - PostgreSQL)
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 12
+skinparam dpi 130
+left to right direction
+hide circle
+skinparam linetype ortho
+
+entity "users" as users {
+  * id : UUID <<PK>>
+  --
+  * email : VARCHAR <<UQ>>
+  * full_name : VARCHAR
+  * role : VARCHAR
+  * is_active : BOOLEAN
+  * is_verified : BOOLEAN
+}
+
+entity "user_identities" as ui {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  * provider : VARCHAR
+}
+
+entity "recruiter_profiles" as rp {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  * company_name : VARCHAR
+  industry : VARCHAR
+  is_completed : BOOLEAN
+}
+
+entity "jobs" as jobs {
+  * id : UUID <<PK>>
+  --
+  * recruiter_id : UUID <<FK>>
+  * title : VARCHAR
+  salary_min / max : NUMERIC
+  location : VARCHAR
+  * status : VARCHAR
+}
+
+entity "skills" as skills {
+  * id : UUID <<PK>>
+  --
+  * name : VARCHAR
+  * normalized_name : VARCHAR
+}
+
+entity "job_skills" as jskills {
+  * job_id : UUID <<PK,FK>>
+  * skill_id : UUID <<PK,FK>>
+}
+
+entity "cvs" as cvs {
+  * id : UUID <<PK>>
+  --
+  * candidate_id : UUID <<FK>>
+  template_id : UUID <<FK>>
+  * source_type : VARCHAR
+  skills / experience : JSONB
+  is_default : BOOLEAN
+}
+
+entity "cv_templates" as cvt {
+  * id : UUID <<PK>>
+  --
+  * code : VARCHAR <<UQ>>
+  * name : VARCHAR
+  is_active : BOOLEAN
+}
+
+entity "cv_extractions" as cve {
+  * id : UUID <<PK>>
+  --
+  * cv_id : UUID <<FK>>
+  * status : VARCHAR
+  provider : VARCHAR
+  structured_result : JSONB
+  confirmed_at : TIMESTAMP
+}
+
+entity "cv_job_matches" as cvm {
+  * id : UUID <<PK>>
+  --
+  * cv_id : UUID <<FK>>
+  * job_id : UUID <<FK>>
+  cv / job_fingerprint : VARCHAR
+  baseline_result : JSONB
+  semantic_similarity : FLOAT
+}
+
+entity "job_applications" as apps {
+  * id : UUID <<PK>>
+  --
+  * job_id : UUID <<FK>>
+  * candidate_id : UUID <<FK>>
+  * cv_id : UUID <<FK>>
+  * status : VARCHAR
+}
+
+entity "application_status_history" as ash {
+  * id : UUID <<PK>>
+  --
+  * application_id : UUID <<FK>>
+  from_status : VARCHAR
+  * to_status : VARCHAR
+}
+
+entity "saved_jobs" as sj {
+  * candidate_id : UUID <<PK,FK>>
+  * job_id : UUID <<PK,FK>>
+}
+
+entity "subscription_plans" as sp {
+  * id : UUID <<PK>>
+  --
+  * code : VARCHAR <<UQ>>
+  * price_vnd : NUMERIC
+  * billing_period : VARCHAR
+  entitlements : JSONB
+}
+
+entity "recruiter_subscriptions" as rsub {
+  * id : UUID <<PK>>
+  --
+  * recruiter_id : UUID <<FK>>
+  * plan_id : UUID <<FK>>
+  * source : VARCHAR
+  * status : VARCHAR
+  expires_at : TIMESTAMP
+}
+
+entity "payment_orders" as po {
+  * id : UUID <<PK>>
+  --
+  * recruiter_id : UUID <<FK>>
+  * plan_id : UUID <<FK>>
+  * payment_code : VARCHAR <<UQ>>
+  * amount_vnd : NUMERIC
+  * status : VARCHAR
+}
+
+entity "payment_transactions" as pt {
+  * id : UUID <<PK>>
+  --
+  order_id : UUID <<FK>>
+  * provider_tx_id : VARCHAR <<UQ>>
+  * amount : NUMERIC
+  * disposition : VARCHAR
+}
+
+entity "notifications" as notif {
+  * id : UUID <<PK>>
+  --
+  * user_id : UUID <<FK>>
+  * type : VARCHAR
+  * is_read : BOOLEAN
+}
+
+entity "connect_conversations" as cc {
+  * id : UUID <<PK>>
+  --
+  job_id : UUID <<FK>>
+  * candidate_id : UUID <<FK>>
+  * recruiter_id : UUID <<FK>>
+}
+
+entity "connect_messages" as cm {
+  * id : UUID <<PK>>
+  --
+  * conversation_id : UUID <<FK>>
+  * sender_id : UUID <<FK>>
+  content : TEXT
+}
+
+users ||--o{ ui
+users ||--o| rp
+users ||--o{ jobs
+users ||--o{ cvs
+users ||--o{ apps
+users ||--o{ sj
+users ||--o{ rsub
+users ||--o{ po
+users ||--o{ notif
+users ||--o{ cc
+
+jobs ||--o{ jskills
+skills ||--o{ jskills
+jobs ||--o{ apps
+jobs ||--o{ sj
+jobs ||--o{ cvm
+
+cvt ||--o{ cvs
+cvs ||--o{ cve
+cvs ||--o{ cvm
+cvs ||--o{ apps
+apps ||--o{ ash
+
+sp ||--o{ rsub
+sp ||--o{ po
+po ||--o{ pt
+cc ||--o{ cm
+@enduml

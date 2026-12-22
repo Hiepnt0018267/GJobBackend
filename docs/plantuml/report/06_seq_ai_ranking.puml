@@ -1,0 +1,47 @@
+@startuml
+title Biểu đồ trình tự: Xếp hạng ứng viên bằng AI (Semantic-v1 & Cache Snapshot)
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 13
+skinparam dpi 180
+
+actor "Nhà tuyển dụng" as Rec
+participant "Frontend\n(Applicants UI)" as FE
+participant "RecruiterApp\nRouter" as Router
+participant "ApplicantRanking\nService" as RankSvc
+participant "RankingCache\n(BGE-M3)" as Cache
+database "PostgreSQL" as DB
+
+Rec -> FE : Chọn tin tuyển dụng & bật sắp xếp "Phù hợp AI"
+FE -> Router : GET /api/v1/recruiters/applications?job_id=...&sort=ai_match&page=1
+activate Router
+Router -> DB : Kiểm tra quyền sở hữu tin & quyền lợi gói (Entitlement)
+Router -> DB : Lấy toàn bộ đơn ứng tuyển hợp lệ của tin
+DB --> Router : Danh sách đơn & canonical fingerprints
+
+Router -> RankSvc : rank_applications(job, applications)
+activate RankSvc
+RankSvc -> Cache : Đọc vector BGE-M3 (1024-d) theo fingerprint & model digest
+Cache --> RankSvc : Các vector sẵn sàng / trạng thái PENDING-ERROR
+RankSvc -> RankSvc : Tính raw cosine [-1, 1] trên toàn bộ tập ứng viên
+RankSvc -> RankSvc : Sắp xếp: RANKED (cosine DESC) trước,\nPENDING/UNAVAILABLE/ERROR sau
+RankSvc -> Cache : Lưu ranking_snapshot (TTL 10 phút)
+RankSvc --> Router : Trang 1 + ranking_snapshot + coverage_summary
+deactivate RankSvc
+
+Router --> FE : 200 OK {items, ranking_snapshot}
+deactivate Router
+
+Rec -> FE : Chuyển sang trang 2
+FE -> Router : GET ...?page=2&ranking_snapshot=<token>
+activate Router
+Router -> Cache : Kiểm tra tính toàn vẹn & thời hạn snapshot
+alt Snapshot hợp lệ
+  Cache --> Router : Danh sách trang 2 cố định
+  Router --> FE : 200 OK
+else Snapshot hết hạn hoặc dữ liệu thay đổi
+  Router --> FE : 409 Conflict (yêu cầu tải lại từ trang 1)
+end
+deactivate Router
+@enduml
