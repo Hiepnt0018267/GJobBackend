@@ -29,8 +29,32 @@ _HEX_TO_COLOR_SCHEME = {value: key for key, value in _COLOR_SCHEME_TO_HEX.items(
 _LEGACY_OVERRIDE_KEYS = {"primary_color", "font_family", "section_visibility"}
 
 
+_LEGACY_FALLBACK_DEFAULT = {
+    "primary_color": "#334155",
+    "secondary_color": "#64748B",
+    "font_family": "INTER",
+    "font_scale": "NORMAL",
+    "section_spacing": "NORMAL",
+    "line_spacing": "NORMAL",
+    "heading_style": "UNDERLINE",
+    "default_section_visibility": {
+        "summary": True,
+        "experience": True,
+        "education": True,
+        "skills": True,
+        "projects": True,
+        "certificates": True,
+        "languages": True,
+    },
+}
+
+
+def _default_theme_for_layout(layout_key: str) -> dict:
+    return _DEFAULTS.get(layout_key, _LEGACY_FALLBACK_DEFAULT)
+
+
 def _normalized_theme(layout_key: str, value: dict | None) -> dict:
-    result = deepcopy(_DEFAULTS[layout_key])
+    result = deepcopy(_default_theme_for_layout(layout_key))
     legacy = value or {}
     for key in result:
         if key in legacy:
@@ -106,7 +130,7 @@ def downgrade() -> None:
     ).mappings().all()
     for template in templates:
         config = dict(template["theme_config"] or {})
-        defaults = _DEFAULTS[template["layout_key"]]
+        defaults = _default_theme_for_layout(template["layout_key"])
         for key in ("secondary_color", "line_spacing", "default_section_visibility"):
             if config.get(key) != defaults[key]:
                 raise RuntimeError(
