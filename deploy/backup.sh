@@ -8,17 +8,8 @@ STAMP="$(date -u +%Y%m%d_%H%M%S)"
 
 mkdir -p "$BACKUP_ROOT"
 
-# Load POSTGRES_USER & POSTGRES_DB safely from .env
-set -a
-# shellcheck source=/dev/null
-. "$BACKEND_DIR/.env"
-set +a
-
-PG_USER="${POSTGRES_USER:-gjob}"
-PG_DB="${POSTGRES_DB:-gjob_db}"
-
-echo "[backup] Dumping PostgreSQL database ($PG_DB)..."
-docker exec gjob-postgres pg_dump -U "$PG_USER" -d "$PG_DB" --clean --if-exists \
+echo "[backup] Dumping PostgreSQL database..."
+docker exec gjob-postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' \
   | gzip > "$BACKUP_ROOT/db_${STAMP}.sql.gz"
 
 echo "[backup] Archiving uploads/ directory..."
