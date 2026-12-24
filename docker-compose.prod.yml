@@ -9,7 +9,7 @@ services:
     image: pgvector/pgvector:pg17
     container_name: gjob-postgres
     restart: unless-stopped
-    mem_limit: 700m
+    mem_limit: 512m
     logging: *default-logging
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-gjob}
@@ -29,7 +29,7 @@ services:
     image: ollama/ollama:latest
     container_name: gjob-ollama
     restart: unless-stopped
-    mem_limit: 2300m
+    mem_limit: 2000m
     logging: *default-logging
     environment:
       OLLAMA_NUM_PARALLEL: "1"
@@ -45,7 +45,7 @@ services:
       dockerfile: Dockerfile
     container_name: gjob-backend
     restart: unless-stopped
-    mem_limit: 900m
+    mem_limit: 800m
     logging: *default-logging
     env_file:
       - .env
