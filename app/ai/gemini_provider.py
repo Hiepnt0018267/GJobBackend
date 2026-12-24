@@ -1,5 +1,6 @@
 import json
 import logging
+from collections.abc import Sequence
 from typing import cast
 
 import httpx
@@ -31,6 +32,15 @@ from app.ai.gemini_retry import (
 
 logger = logging.getLogger("gjob.ai.gemini")
 
+
+class _ModelUnavailableError(Exception):
+    """Non-retryable on the same model (e.g., 404 retired model), eligible for fallback."""
+
+    def __init__(self, message: str, *, status_code: int | None = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
 class GeminiProvider(AIProvider):
     def __init__(
         self,
@@ -39,87 +49,205 @@ class GeminiProvider(AIProvider):
         timeout: float = 30.0,
         max_retries: int = 2,
         retry_wait: wait_base | None = None,
+        fallback_models: Sequence[str] | None = None,
     ):
         # Tuyệt đối không log self.api_key
-        self.model = model
+        primary = model.strip()
+        seen: set[str] = {primary}
+        ordered_models = [primary]
+        for candidate in fallback_models or ():
+            cleaned = candidate.strip()
+            if cleaned and cleaned not in seen:
+                seen.add(cleaned)
+                ordered_models.append(cleaned)
+
+        self.model = primary
+        self.models: tuple[str, ...] = tuple(ordered_models)
+        self.last_used_model: str = primary
         self.timeout = timeout
         self.max_retries = max_retries
         self.retry_wait = retry_wait if retry_wait is not None else GeminiRetryWait()
+        # Disable hidden SDK retries so GeminiProvider owns a single, predictable retry budget.
         self.client = genai.Client(
             api_key=api_key,
-            http_options=types.HttpOptions(timeout=int(timeout * 1000)),
+            http_options=types.HttpOptions(
+                timeout=int(timeout * 1000),
+                retry_options=types.HttpRetryOptions(attempts=1),
+            ),
         )
+
+    async def _generate_for_model(
+        self,
+        model_name: str,
+        prompt: str,
+        config: types.GenerateContentConfig,
+        *,
+        attempts: int,
+    ) -> types.GenerateContentResponse:
+        @retry(
+            stop=stop_after_attempt(attempts),
+            wait=self.retry_wait,
+            retry=retry_if_exception_type(TransientAIError),
+            before_sleep=lambda state: self._log_before_sleep(state, model_name, attempts),
+            reraise=True,
+        )
+        async def _execute() -> types.GenerateContentResponse:
+            try:
+                return await self.client.aio.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=config,
+                )
+            except APIError as exc:
+                status_code = getattr(exc, "code", None)
+                error_type = type(exc).__name__
+                if status_code in (401, 403):
+                    logger.error(
+                        "Gemini auth error (model=%s, status=%s, error_type=%s)",
+                        model_name,
+                        status_code,
+                        error_type,
+                    )
+                    raise AIAuthenticationError(
+                        "Invalid or unauthorized Gemini API key"
+                    ) from exc
+                if status_code == 404:
+                    logger.warning(
+                        "Gemini model unavailable (model=%s, status=404, error_type=%s)",
+                        model_name,
+                        error_type,
+                    )
+                    raise _ModelUnavailableError(
+                        f"Gemini model '{model_name}' is unavailable (404)",
+                        status_code=404,
+                    ) from exc
+                if status_code == 429:
+                    logger.warning(
+                        "Gemini rate limit hit (model=%s, status=429, error_type=%s)",
+                        model_name,
+                        error_type,
+                    )
+                    raise TransientRateLimitError(retry_after_seconds(exc)) from exc
+                if status_code and 400 <= status_code < 500:
+                    logger.error(
+                        "Gemini request rejected (model=%s, status=%s, error_type=%s)",
+                        model_name,
+                        status_code,
+                        error_type,
+                    )
+                    raise AIProviderRequestError(
+                        "Gemini rejected the request configuration"
+                    ) from exc
+                if status_code and status_code >= 500:
+                    logger.warning(
+                        "Gemini transient server error (model=%s, status=%s, error_type=%s)",
+                        model_name,
+                        status_code,
+                        error_type,
+                    )
+                    raise TransientProviderError(
+                        f"Gemini server error (status={status_code})"
+                    ) from exc
+                logger.error(
+                    "Gemini API error (model=%s, status=%s, error_type=%s)",
+                    model_name,
+                    status_code,
+                    error_type,
+                )
+                raise AIProviderError(f"Gemini API returned error: {status_code}") from exc
+            except (TimeoutError, httpx.TimeoutException) as exc:
+                logger.warning(
+                    "Gemini request timed out (model=%s, error_type=%s)",
+                    model_name,
+                    type(exc).__name__,
+                )
+                raise TransientTimeoutError("Gemini call timed out") from exc
+            except httpx.NetworkError as exc:
+                logger.warning(
+                    "Gemini network failure (model=%s, error_type=%s)",
+                    model_name,
+                    type(exc).__name__,
+                )
+                raise TransientProviderError(
+                    f"Gemini network failure ({type(exc).__name__})"
+                ) from exc
+            except Exception as exc:
+                logger.error(
+                    "Unexpected error contacting Gemini (model=%s, error_type=%s)",
+                    model_name,
+                    type(exc).__name__,
+                )
+                raise AIProviderError("Unexpected Gemini provider failure") from exc
+
+        return await _execute()
 
     async def _generate_content(
         self,
         prompt: str,
         config: types.GenerateContentConfig,
     ) -> types.GenerateContentResponse:
-        @retry(
-            stop=stop_after_attempt(self.max_retries + 1),
-            wait=self.retry_wait,
-            retry=retry_if_exception_type(TransientAIError),
-            before_sleep=self._log_before_sleep,
-            reraise=True,
-        )
-        async def _execute() -> types.GenerateContentResponse:
-            try:
-                return await self.client.aio.models.generate_content(
-                    model=self.model,
-                    contents=prompt,
-                    config=config,
-                )
-            except APIError as exc:
-                status_code = getattr(exc, "code", None)
-                if status_code in (401, 403):
-                    logger.error("Gemini auth error (status=%s)", status_code)
-                    raise AIAuthenticationError(
-                        "Invalid or unauthorized Gemini API key"
-                    ) from exc
-                if status_code == 429:
-                    raise TransientRateLimitError(retry_after_seconds(exc)) from exc
-                if status_code and 400 <= status_code < 500:
-                    logger.error(
-                        "Gemini request rejected (status=%s, error_type=%s)",
-                        status_code,
-                        type(exc).__name__,
-                    )
-                    raise AIProviderRequestError(
-                        "Gemini rejected the request configuration"
-                    ) from exc
-                if status_code and status_code >= 500:
-                    raise TransientProviderError(
-                        "Gemini internal server error"
-                    ) from exc
-                logger.error(
-                    "Gemini API error (status=%s, error_type=%s)",
-                    status_code,
-                    type(exc).__name__,
-                )
-                raise AIProviderError(f"Gemini API returned error: {status_code}") from exc
-            except (TimeoutError, httpx.TimeoutException) as exc:
-                raise TransientTimeoutError("Gemini call timed out") from exc
-            except httpx.NetworkError as exc:
-                raise TransientProviderError("Gemini network failure") from exc
-            except Exception as exc:
-                logger.error("Unexpected error contacting Gemini: %s", type(exc).__name__)
-                raise AIProviderError("Unexpected Gemini provider failure") from exc
+        last_error: Exception | None = None
 
-        try:
-            return await _execute()
-        except TransientAIError as exc:
-            logger.warning(
-                "Gemini retries exhausted (attempts=%s, reason=%s)",
-                self.max_retries + 1,
-                exc.kind,
+        for idx, model_name in enumerate(self.models):
+            has_next_fallback = idx < len(self.models) - 1
+            # Fail over promptly when fallback models exist; use full retry budget on the final model.
+            retries_for_model = (
+                min(self.max_retries, 1) if has_next_fallback else self.max_retries
             )
-            if isinstance(exc, TransientTimeoutError):
-                raise AITimeoutError("Gemini request timed out after retries") from exc
-            if isinstance(exc, TransientRateLimitError):
-                raise AIRateLimitError("Gemini quota / rate limit exceeded") from exc
-            raise AIProviderError("Gemini request failed after maximum retries") from exc
+            attempts = max(1, retries_for_model + 1)
 
-    def _log_before_sleep(self, retry_state: RetryCallState) -> None:
+            try:
+                response = await self._generate_for_model(
+                    model_name,
+                    prompt,
+                    config,
+                    attempts=attempts,
+                )
+                self.last_used_model = model_name
+                return response
+            except TransientAIError as exc:
+                last_error = exc
+                logger.warning(
+                    "Gemini retries exhausted (model=%s, attempts=%s, reason=%s)",
+                    model_name,
+                    attempts,
+                    exc.kind,
+                )
+                if has_next_fallback:
+                    next_model = self.models[idx + 1]
+                    logger.warning(
+                        "Gemini fallback triggered (from_model=%s, to_model=%s, reason=%s)",
+                        model_name,
+                        next_model,
+                        exc.kind,
+                    )
+                    continue
+            except _ModelUnavailableError as exc:
+                last_error = exc
+                if has_next_fallback:
+                    next_model = self.models[idx + 1]
+                    logger.warning(
+                        "Gemini fallback triggered (from_model=%s, to_model=%s, reason=model_not_found)",
+                        model_name,
+                        next_model,
+                    )
+                    continue
+                raise AIProviderRequestError(
+                    f"Configured Gemini model '{model_name}' is not available"
+                ) from exc
+
+        if isinstance(last_error, TransientTimeoutError):
+            raise AITimeoutError("Gemini request timed out after retries") from last_error
+        if isinstance(last_error, TransientRateLimitError):
+            raise AIRateLimitError("Gemini quota / rate limit exceeded") from last_error
+        raise AIProviderError("Gemini request failed after maximum retries") from last_error
+
+    def _log_before_sleep(
+        self,
+        retry_state: RetryCallState,
+        model_name: str,
+        max_attempts: int,
+    ) -> None:
         error = (
             retry_state.outcome.exception()
             if retry_state.outcome is not None
@@ -132,9 +260,10 @@ class GeminiProvider(AIProvider):
         )
         logger.warning(
             "Gemini transient failure; retry scheduled "
-            "(next_attempt=%s/%s, wait_seconds=%.2f, reason=%s)",
+            "(model=%s, next_attempt=%s/%s, wait_seconds=%.2f, reason=%s)",
+            model_name,
             retry_state.attempt_number + 1,
-            self.max_retries + 1,
+            max_attempts,
             wait_seconds,
             error.kind if isinstance(error, TransientAIError) else "provider",
         )
@@ -169,12 +298,10 @@ class GeminiProvider(AIProvider):
     def _extract_json_block(text: str) -> str:
         """Strip optional markdown code fences (```json ... ```) from a response."""
         stripped = text.strip()
-        # Remove opening fence: ```json or ```
         if stripped.startswith("```"):
             first_newline = stripped.find("\n")
             if first_newline != -1:
-                stripped = stripped[first_newline + 1:]
-        # Remove closing fence
+                stripped = stripped[first_newline + 1 :]
         if stripped.endswith("```"):
             stripped = stripped[: stripped.rfind("```")]
         return stripped.strip()
@@ -195,7 +322,8 @@ class GeminiProvider(AIProvider):
             system_instruction=system_instruction if system_instruction else None,
         )
         logger.warning(
-            "Gemini structured output unavailable; retrying with text-mode fallback"
+            "Gemini structured output unavailable; retrying with text-mode fallback (model=%s)",
+            self.last_used_model,
         )
         raw_response = await self._generate_content(prompt + json_instruction, text_config)
         response_text = self._response_text(raw_response)
@@ -203,7 +331,10 @@ class GeminiProvider(AIProvider):
         try:
             return json.loads(clean_text)
         except (json.JSONDecodeError, TypeError) as exc:
-            logger.error("Gemini text-mode fallback returned malformed JSON")
+            logger.error(
+                "Gemini text-mode fallback returned malformed JSON (model=%s)",
+                self.last_used_model,
+            )
             raise AIResponseValidationError(
                 "Gemini text-mode fallback returned malformed JSON"
             ) from exc
@@ -225,10 +356,10 @@ class GeminiProvider(AIProvider):
         )
         try:
             raw_response = await self._generate_content(prompt, config)
-        except (AIProviderError, AIRateLimitError, AITimeoutError) as exc:
-            # Structured endpoint overloaded — attempt text-mode fallback
+        except AIProviderRequestError as exc:
+            # Structured schema rejected by provider — retry via plain-text JSON prompt.
             logger.warning(
-                "Gemini structured output failed (%s); attempting text-mode fallback",
+                "Gemini structured schema rejected (%s); attempting text-mode fallback",
                 type(exc).__name__,
             )
             return await self._generate_structured_text_fallback(
@@ -243,7 +374,10 @@ class GeminiProvider(AIProvider):
         try:
             return json.loads(response_text)
         except (json.JSONDecodeError, TypeError) as exc:
-            logger.error("Gemini returned malformed structured output")
+            logger.error(
+                "Gemini returned malformed structured output (model=%s)",
+                self.last_used_model,
+            )
             raise AIResponseValidationError(
                 "Gemini returned malformed structured output"
             ) from exc

@@ -286,12 +286,20 @@ def get_connect_attachment(
         if download or mime not in INLINE_SAFE_MIME_TYPES
         else "inline"
     )
+    file_headers = {
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, no-store",
+    }
+    if mime != "application/pdf":
+        file_headers["Content-Security-Policy"] = (
+            "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
+        )
     return FileResponse(
         file_path,
         media_type=mime,
         filename=msg.attachment_filename or file_path.name,
         content_disposition_type=disposition,
-        headers={"X-Content-Type-Options": "nosniff"},
+        headers=file_headers,
     )
 
 

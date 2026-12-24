@@ -4,6 +4,7 @@ from app.ai.ollama_provider import OllamaProvider
 from app.ai.exceptions import AIConfigurationError
 from app.core.config import settings
 
+
 def create_ai_provider(
     *,
     ollama_num_predict: int | None = None,
@@ -20,6 +21,7 @@ def create_ai_provider(
             model=settings.gemini_model,
             timeout=timeout_seconds or settings.ai_timeout_seconds,
             max_retries=settings.ai_max_retries,
+            fallback_models=settings.gemini_fallback_model_list,
         )
 
     if provider_name == "ollama":
@@ -47,4 +49,3 @@ def configured_ai_model() -> str:
     if provider_name == "ollama":
         return settings.ollama_llm_model
     raise AIConfigurationError(f"Unsupported AI provider configured: '{provider_name}'")
-

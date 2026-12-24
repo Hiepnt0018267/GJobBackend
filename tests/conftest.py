@@ -6,6 +6,7 @@ from alembic.config import Config
 from sqlalchemy import text
 
 from app.core.config import settings
+from app.core.rate_limit import reset_all_rate_limiters
 from app.core.test_database import (
     DatabaseSafetyError,
     database_identity,
@@ -93,6 +94,7 @@ def pytest_report_header() -> str:
 
 def pytest_runtest_setup() -> None:
     _assert_active_test_database()
+    reset_all_rate_limiters()
 
 
 @pytest.fixture(autouse=True)

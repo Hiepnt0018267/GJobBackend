@@ -227,8 +227,8 @@ class ConnectRepository:
         self.db.add(message)
         self.db.commit()
         loaded = self.get_conversation_by_id(conversation.id)
-        self.db.refresh(message)
-        return loaded or conversation, message
+        loaded_msg = self.get_message_by_id(conversation.id, message.id)
+        return loaded or conversation, loaded_msg or message
 
     def create_application_conversation(
         self,
@@ -288,9 +288,9 @@ class ConnectRepository:
         self.db.add(message)
         self.db.add(conversation)
         self.db.commit()
-        self.db.refresh(message)
+        loaded_msg = self.get_message_by_id(conversation.id, message.id)
         loaded = self.get_conversation_by_id(conversation.id)
-        return loaded or conversation, message
+        return loaded or conversation, loaded_msg or message
 
     def update_status(
         self, conversation: ConnectConversation, new_status: ConnectConversationStatus

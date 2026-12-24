@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.config import settings
 from app.core.dependencies import require_role
+from app.core.rate_limit import rate_limit_by_user
 from app.models.user import User, UserRole
 from app.schemas.cv import (
     CVContentUpdateRequest,
@@ -44,6 +45,16 @@ def cv_extraction_policy(current_user: User = Depends(require_role(UserRole.CAND
     "/template-recommendations",
     response_model=CVTemplateRecommendationResponse,
     summary="Recommend active CV templates from explicit candidate preferences",
+    dependencies=[
+        Depends(
+            rate_limit_by_user(
+                "ai_cv_template_recommend",
+                max_requests=15,
+                window_seconds=60,
+                message="Bạn đang yêu cầu AI gợi ý mẫu CV quá nhanh. Vui lòng đợi ít giây rồi thử lại.",
+            )
+        )
+    ],
 )
 async def recommend_cv_templates(
     payload: CVTemplateRecommendationRequest,
@@ -94,6 +105,16 @@ async def upload_my_cv(
         }
     },
     summary="Extract structured data from a candidate-owned uploaded CV",
+    dependencies=[
+        Depends(
+            rate_limit_by_user(
+                "ai_cv_extraction",
+                max_requests=10,
+                window_seconds=60,
+                message="Bạn đã kích hoạt trích xuất AI quá nhiều lần trong 1 phút. Vui lòng thử lại sau.",
+            )
+        )
+    ],
 )
 async def trigger_my_cv_extraction(
     cv_id: uuid.UUID,
@@ -201,6 +222,10 @@ def download_my_uploaded_cv(
         media_type=cv.mime_type,
         filename=cv.original_filename,
         content_disposition_type="attachment",
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )
 
 

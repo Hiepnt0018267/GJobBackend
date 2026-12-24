@@ -102,4 +102,8 @@ def download_public_talent_cv_file(
         media_type=cv.mime_type,
         filename=cv.original_filename,
         content_disposition_type="inline",
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+        },
     )

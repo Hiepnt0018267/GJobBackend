@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.dependencies import require_role
+from app.core.rate_limit import rate_limit_by_user
 from app.models.user import User, UserRole
 from app.schemas.matching import CandidateMatchRequest, CVJobMatchResponse
 from app.schemas.subscription import RecruiterFeature
@@ -21,6 +22,16 @@ router = APIRouter(tags=["Matching"])
     "/candidate/jobs/{job_id}/match",
     response_model=CVJobMatchResponse,
     summary="Match one candidate-owned CV against an approved job",
+    dependencies=[
+        Depends(
+            rate_limit_by_user(
+                "ai_cv_job_match",
+                max_requests=20,
+                window_seconds=60,
+                message="Bạn đang yêu cầu phân tích mức độ phù hợp AI quá nhanh. Vui lòng thử lại sau ít giây.",
+            )
+        )
+    ],
 )
 async def match_candidate_cv_to_job(
     job_id: uuid.UUID,
@@ -39,6 +50,16 @@ async def match_candidate_cv_to_job(
     "/recruiters/applications/{application_id}/match",
     response_model=CVJobMatchResponse,
     summary="Match the submitted CV for a recruiter-owned application",
+    dependencies=[
+        Depends(
+            rate_limit_by_user(
+                "ai_recruiter_application_match",
+                max_requests=30,
+                window_seconds=60,
+                message="Bạn đang gửi quá nhiều yêu cầu phân tích CV bằng AI. Vui lòng thử lại sau ít giây.",
+            )
+        )
+    ],
 )
 async def match_recruiter_application(
     application_id: uuid.UUID,

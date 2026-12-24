@@ -35,22 +35,6 @@ class SubscriptionRepository:
             .all()
         )
 
-    def list_active_plans(self) -> list[SubscriptionPlan]:
-        return (
-            self.db.query(SubscriptionPlan)
-            .filter(SubscriptionPlan.is_active.is_(True))
-            .order_by(SubscriptionPlan.price.asc(), SubscriptionPlan.created_at.asc())
-            .all()
-        )
-
-    def list_active_plans(self) -> list[SubscriptionPlan]:
-        return (
-            self.db.query(SubscriptionPlan)
-            .filter(SubscriptionPlan.is_active.is_(True))
-            .order_by(SubscriptionPlan.price.asc(), SubscriptionPlan.created_at.asc())
-            .all()
-        )
-
     def get_plan(self, plan_id: uuid.UUID, *, for_update: bool = False) -> SubscriptionPlan | None:
         query = self.db.query(SubscriptionPlan).filter(SubscriptionPlan.id == plan_id)
         if for_update:

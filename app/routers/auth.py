@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
+from app.core.rate_limit import rate_limit_by_ip
 from app.models.user import User
 from app.schemas.auth import (
     EmailRequest,
@@ -34,6 +35,16 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
     response_model=RegisterResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Register a new account (CANDIDATE or RECRUITER)",
+    dependencies=[
+        Depends(
+            rate_limit_by_ip(
+                "auth_register",
+                max_requests=10,
+                window_seconds=60,
+                message="Bạn đã gửi quá nhiều yêu cầu đăng ký. Vui lòng thử lại sau ít phút.",
+            )
+        )
+    ],
 )
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     service = AuthService(db)
@@ -49,6 +60,16 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     response_model=LoginResponse,
     status_code=status.HTTP_200_OK,
     summary="Login and receive a JWT access token",
+    dependencies=[
+        Depends(
+            rate_limit_by_ip(
+                "auth_login",
+                max_requests=15,
+                window_seconds=60,
+                message="Quá nhiều lần đăng nhập liên tiếp. Vui lòng thử lại sau ít giây.",
+            )
+        )
+    ],
 )
 def login(payload: LoginRequest, db: Session = Depends(get_db)):
     service = AuthService(db)
@@ -66,7 +87,21 @@ def refresh_token(payload: RefreshTokenRequest, db: Session = Depends(get_db)):
     return service.refresh_token(payload.refresh_token)
 
 
-@router.post("/resend-verification", response_model=MessageResponse, status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/resend-verification",
+    response_model=MessageResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[
+        Depends(
+            rate_limit_by_ip(
+                "auth_resend_verification",
+                max_requests=6,
+                window_seconds=60,
+                message="Bạn vừa yêu cầu gửi lại email xác thực nhiều lần. Vui lòng thử lại sau.",
+            )
+        )
+    ],
+)
 def resend_verification(payload: EmailRequest, db: Session = Depends(get_db)):
     message = AuthService(db).resend_verification(str(payload.email))
     return MessageResponse(message=message)
@@ -81,13 +116,40 @@ def verify_email(payload: VerifyEmailRequest, db: Session = Depends(get_db)):
     )
 
 
-@router.post("/forgot-password", response_model=MessageResponse, status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/forgot-password",
+    response_model=MessageResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[
+        Depends(
+            rate_limit_by_ip(
+                "auth_forgot_password",
+                max_requests=6,
+                window_seconds=60,
+                message="Bạn đã gửi quá nhiều yêu cầu đặt lại mật khẩu. Vui lòng thử lại sau.",
+            )
+        )
+    ],
+)
 def forgot_password(payload: EmailRequest, db: Session = Depends(get_db)):
     message = AuthService(db).forgot_password(str(payload.email))
     return MessageResponse(message=message)
 
 
-@router.post("/reset-password", response_model=MessageResponse)
+@router.post(
+    "/reset-password",
+    response_model=MessageResponse,
+    dependencies=[
+        Depends(
+            rate_limit_by_ip(
+                "auth_reset_password",
+                max_requests=10,
+                window_seconds=60,
+                message="Quá nhiều yêu cầu đặt lại mật khẩu liên tiếp. Vui lòng thử lại sau.",
+            )
+        )
+    ],
+)
 def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
     AuthService(db).reset_password(payload.token, payload.new_password)
     return MessageResponse(message="Password reset successfully. Please sign in again.")

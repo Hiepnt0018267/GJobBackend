@@ -1,0 +1,29 @@
+# Git & IDE
+.git/
+.gitignore
+.vscode/
+.idea/
+
+# Python environments & caches
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.pytest_tmp/
+.test-tmp*
+.tmp/
+.vite/
+
+# Local secrets & runtime data (mounted as volumes in production)
+.env
+.env.*
+uploads/
+.cache/
+
+# Tests, docs & local evaluation artifacts
+tests/
+docs/
+evaluation/
+README.md
+docker-compose.yml

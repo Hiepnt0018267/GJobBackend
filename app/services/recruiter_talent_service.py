@@ -496,11 +496,43 @@ class RecruiterTalentService:
         page: int = 1,
         page_size: int = 10,
     ) -> RecruiterTalentListResponse:
-        profiles = self.repo.list_all_public_profiles()
         search_tokens = _tokenize_folded(search)
         clean_skills = [s.strip() for s in (skills or []) if s and s.strip()]
         clean_excludes = [e.strip() for e in (exclude_keywords or []) if e and e.strip()]
+        clean_location = location.strip() if location and location.strip() else None
+        clean_education = education.strip() if education and education.strip() else None
+        clean_lang_cert = (
+            language_or_cert.strip()
+            if language_or_cert and language_or_cert.strip()
+            else None
+        )
+        clean_company = company.strip() if company and company.strip() else None
 
+        can_paginate_in_sql = (
+            sort_by == TalentSortBy.updated_desc
+            and not search_tokens
+            and experience_band is None
+            and not clean_skills
+            and clean_location is None
+            and clean_education is None
+            and clean_lang_cert is None
+            and clean_company is None
+            and not clean_excludes
+        )
+        if can_paginate_in_sql:
+            page_profiles, total = self.repo.list_public_profiles_page(
+                page=page, page_size=page_size
+            )
+            total_pages = math.ceil(total / page_size) if total > 0 else 0
+            return RecruiterTalentListResponse(
+                items=[self._to_list_item(profile) for profile in page_profiles],
+                page=page,
+                page_size=page_size,
+                total=total,
+                total_pages=total_pages,
+            )
+
+        profiles = self.repo.list_all_public_profiles()
         items: list[RecruiterTalentListItem] = []
         for profile in profiles:
             item = self._to_list_item(profile)
@@ -510,10 +542,10 @@ class RecruiterTalentService:
                 search_tokens=search_tokens,
                 experience_band=experience_band,
                 skills=clean_skills,
-                location=location.strip() if location else None,
-                education=education.strip() if education else None,
-                language_or_cert=language_or_cert.strip() if language_or_cert else None,
-                company=company.strip() if company else None,
+                location=clean_location,
+                education=clean_education,
+                language_or_cert=clean_lang_cert,
+                company=clean_company,
                 exclude_keywords=clean_excludes,
             ):
                 items.append(item)

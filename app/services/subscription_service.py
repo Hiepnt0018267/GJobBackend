@@ -6,6 +6,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.exceptions import ConflictError
 from app.models.subscription import (
     RecruiterSubscription,
     SubscriptionPlan,
@@ -30,7 +31,7 @@ from app.schemas.subscription import (
 )
 
 
-class PaymentPlanConflictError(RuntimeError):
+class PaymentPlanConflictError(ConflictError, RuntimeError):
     """Raised when a paid order cannot safely mutate the current paid plan."""
 
 

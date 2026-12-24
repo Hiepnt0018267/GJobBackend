@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 14
     REFRESH_TOKEN_GRACE_PERIOD_SECONDS: int = 15
     FRONTEND_BASE_URL: str = "http://localhost:5173"
+    CORS_ALLOWED_ORIGINS: str = (
+        "http://localhost:3000,http://localhost:5173,http://localhost:5174,"
+        "http://127.0.0.1:5173,http://127.0.0.1:5174"
+    )
     GOOGLE_CLIENT_ID: str | None = None
     GOOGLE_FLOW_TOKEN_TTL_MINUTES: int = Field(default=10, ge=5, le=30)
     EMAIL_VERIFICATION_TOKEN_TTL_MINUTES: int = Field(default=30, ge=5, le=1440)
@@ -40,7 +44,8 @@ class Settings(BaseSettings):
     # Trong Settings (dù kế thừa BaseSettings hay class thường):
     ai_provider: str = "gemini"
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-3.8-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_fallback_models: str = "gemini-3.1-flash-lite,gemini-flash-lite-latest"
     ai_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
     ai_max_retries: int = Field(default=2, ge=0, le=5)
     ai_recommendation_timeout_seconds: float = Field(default=25.0, ge=20.0, le=30.0)
@@ -92,6 +97,32 @@ class Settings(BaseSettings):
         env_file=".env",
         extra="ignore",
     )
+
+    @property
+    def gemini_fallback_model_list(self) -> list[str]:
+        primary = (self.gemini_model or "").strip()
+        seen: set[str] = {primary} if primary else set()
+        fallbacks: list[str] = []
+        for raw in (self.gemini_fallback_models or "").split(","):
+            candidate = raw.strip()
+            if candidate and candidate not in seen:
+                seen.add(candidate)
+                fallbacks.append(candidate)
+        return fallbacks
+
+    @property
+    def cors_origins(self) -> list[str]:
+        seen: set[str] = set()
+        origins: list[str] = []
+        candidates = [
+            *(item.strip().rstrip("/") for item in self.CORS_ALLOWED_ORIGINS.split(",")),
+            self.FRONTEND_BASE_URL.strip().rstrip("/"),
+        ]
+        for origin in candidates:
+            if origin and origin not in seen:
+                seen.add(origin)
+                origins.append(origin)
+        return origins
 
 
 settings = Settings()

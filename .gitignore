@@ -11,7 +11,13 @@ __pycache__/
 
 # Testing
 .pytest_cache/
+.pytest_tmp/
+.tmp/
+.test-tmp*/
 .cache/recruiter-ranking/
+
+# Uploaded user files (CVs, avatars, Connect attachments)
+uploads/
 
 # IDE
 .vscode/

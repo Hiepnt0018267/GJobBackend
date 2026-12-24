@@ -4,9 +4,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.exceptions import ConflictError
 from app.models.connect import (
     ConnectConversation,
     ConnectConversationStatus,
@@ -293,13 +295,20 @@ class ConnectService:
                 detail="Bạn đã gửi lời mời hoặc đang kết nối với ứng viên này.",
             )
 
-        conv, msg = self.repo.create_outreach_conversation(
-            recruiter_id=recruiter.id,
-            candidate_id=payload.candidate_id,
-            cv_id=public_profile.public_cv.id,
-            job_id=payload.job_id,
-            initial_message=payload.initial_message,
-        )
+        try:
+            conv, msg = self.repo.create_outreach_conversation(
+                recruiter_id=recruiter.id,
+                candidate_id=payload.candidate_id,
+                cv_id=public_profile.public_cv.id,
+                job_id=payload.job_id,
+                initial_message=payload.initial_message,
+            )
+        except IntegrityError as exc:
+            self.db.rollback()
+            concurrent = self.repo.get_outreach_pair(recruiter.id, payload.candidate_id)
+            if concurrent is not None and concurrent.status == ConnectConversationStatus.DECLINED:
+                raise ConflictError("Ứng viên đã từ chối lời mời kết nối trước đó.") from exc
+            raise ConflictError("Bạn đã gửi lời mời hoặc đang kết nối với ứng viên này.") from exc
         item = self._build_conversation_item(conv, UserRole.RECRUITER, unread_count=0)
         msg_res = self._to_message_response(msg)
         company_name = item.recruiter.company_name
@@ -337,13 +346,25 @@ class ConnectService:
                 existing, current_user.role, unread_count=unread_map.get(existing.id, 0)
             )
 
-        conv = self.repo.create_application_conversation(
-            recruiter_id=app.job.recruiter_id,
-            candidate_id=app.candidate_id,
-            application_id=app.id,
-            job_id=app.job_id,
-            cv_id=app.cv_id,
-        )
+        try:
+            conv = self.repo.create_application_conversation(
+                recruiter_id=app.job.recruiter_id,
+                candidate_id=app.candidate_id,
+                application_id=app.id,
+                job_id=app.job_id,
+                cv_id=app.cv_id,
+            )
+        except IntegrityError as exc:
+            self.db.rollback()
+            concurrent = self.repo.get_by_application_id(application_id)
+            if concurrent is not None:
+                unread_map = self.repo.get_unread_counts_by_conversation(
+                    current_user.id, [concurrent.id]
+                )
+                return self._build_conversation_item(
+                    concurrent, current_user.role, unread_count=unread_map.get(concurrent.id, 0)
+                )
+            raise ConflictError("Cuộc trò chuyện đang được khởi tạo, vui lòng thử lại.") from exc
         return self._build_conversation_item(conv, current_user.role, unread_count=0)
 
     def list_conversations(
