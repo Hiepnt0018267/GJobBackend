@@ -18,6 +18,7 @@ from app.schemas.payment import (
     AdminPaymentTransactionRecordResponse,
     PaymentOrderCreateRequest,
     PaymentOrderResponse,
+    RecruiterPaymentOrderListResponse,
     SePayWebhookPayload,
     SePayWebhookResponse,
 )
@@ -120,6 +121,31 @@ def get_admin_payment_order(
     db: Session = Depends(get_db),
 ):
     return AdminPaymentService(db).get_order(order_id)
+
+
+@router.get(
+    "/recruiter/payment-orders",
+    response_model=RecruiterPaymentOrderListResponse,
+)
+def list_recruiter_payment_orders(
+    search: str | None = Query(default=None, max_length=100),
+    order_status: PaymentOrderStatus | None = Query(default=None),
+    date_from: datetime | None = Query(default=None),
+    date_to: datetime | None = Query(default=None),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    current_user: User = Depends(require_role(UserRole.RECRUITER)),
+    db: Session = Depends(get_db),
+):
+    return PaymentService(db).list_orders(
+        current_user,
+        search=search,
+        order_status=order_status,
+        date_from=date_from,
+        date_to=date_to,
+        page=page,
+        page_size=page_size,
+    )
 
 
 @router.post(

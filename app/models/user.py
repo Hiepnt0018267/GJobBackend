@@ -74,6 +74,13 @@ class User(Base):
         return self.password_hash is not None
 
     @property
+    def has_google_linked(self) -> bool:
+        return any(
+            str(getattr(identity.provider, "value", identity.provider)) == "GOOGLE"
+            for identity in (self.identities or ())
+        )
+
+    @property
     def account_status(self) -> UserAccountStatus:
         if self.role is not UserRole.ADMIN and not self.email_verified:
             return UserAccountStatus.PENDING

@@ -26,6 +26,7 @@ class UserProfile(BaseModel):
     email_verified_at: Optional[datetime]
     created_at: datetime
     updated_at: datetime
+    has_google_linked: bool = False
 
     model_config = {"from_attributes": True}
 

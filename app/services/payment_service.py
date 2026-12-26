@@ -27,6 +27,10 @@ from app.schemas.payment import (
     PaymentOrderResponse,
     PaymentPlanSnapshotResponse,
     PaymentQrResponse,
+    RecruiterPaymentOrderItemResponse,
+    RecruiterPaymentOrderListResponse,
+    RecruiterPaymentOrderSummaryResponse,
+    RecruiterPaymentTransactionResponse,
     SePayWebhookPayload,
 )
 from app.services.subscription_service import PaymentPlanConflictError, SubscriptionService
@@ -157,6 +161,70 @@ class PaymentService:
             self.repository.rollback()
             raise
 
+    def list_orders(
+        self,
+        recruiter: User,
+        *,
+        search: str | None = None,
+        order_status: PaymentOrderStatus | None = None,
+        date_from: datetime | None = None,
+        date_to: datetime | None = None,
+        page: int = 1,
+        page_size: int = 20,
+    ) -> RecruiterPaymentOrderListResponse:
+        now = datetime.now(timezone.utc)
+        normalized_search = search.strip() if search else None
+        orders, total = self.repository.list_recruiter_orders(
+            recruiter.id,
+            search=normalized_search or None,
+            order_status=order_status,
+            date_from=date_from,
+            date_to=date_to,
+            page=page,
+            page_size=page_size,
+        )
+        summary_data = self.repository.recruiter_payment_summary(recruiter.id)
+        items = [
+            RecruiterPaymentOrderItemResponse(
+                id=order.id,
+                payment_code=order.payment_code,
+                status=self._effective_order_status(order, now),
+                plan_code=order.plan_code_snapshot,
+                plan_name=order.plan_name_snapshot,
+                billing_period=order.billing_period_snapshot,
+                duration_days=order.duration_days_snapshot,
+                amount=Decimal(order.amount),
+                original_amount=Decimal(order.original_amount),
+                discount_percent=int(order.discount_percent_snapshot),
+                discount_amount=Decimal(order.discount_amount),
+                currency=order.currency,
+                expires_at=order.expires_at,
+                paid_at=order.paid_at,
+                created_at=order.created_at,
+            )
+            for order in orders
+        ]
+        summary = RecruiterPaymentOrderSummaryResponse(
+            total_orders=int(summary_data["total_orders"]),
+            paid_orders=int(summary_data["paid_orders"]),
+            pending_orders=int(summary_data["pending_orders"]),
+            total_spent=Decimal(summary_data["total_spent"]),
+        )
+        return RecruiterPaymentOrderListResponse(
+            items=items,
+            summary=summary,
+            total=total,
+            page=page,
+            page_size=page_size,
+        )
+
+    @staticmethod
+    def _effective_order_status(order: PaymentOrder, now: datetime) -> PaymentOrderStatus:
+        status_enum = PaymentOrderStatus(order.status)
+        if status_enum == PaymentOrderStatus.PENDING and order.expires_at <= now:
+            return PaymentOrderStatus.EXPIRED
+        return status_enum
+
     def get_order(self, recruiter: User, order_id: uuid.UUID) -> PaymentOrderResponse:
         bank = self._bank_configuration()
         now = datetime.now(timezone.utc)
@@ -169,7 +237,8 @@ class PaymentService:
                 order.updated_at = now
                 self.repository.commit()
                 self.repository.refresh(order)
-            return self._response(order, bank)
+            transactions = self.repository.list_order_transactions(order.id)
+            return self._response(order, bank, transactions=transactions)
         except HTTPException:
             self.repository.rollback()
             raise
@@ -331,7 +400,11 @@ class PaymentService:
         raise RuntimeError("Unable to allocate a unique payment code.")
 
     def _response(
-        self, order: PaymentOrder, bank: PaymentBankConfiguration
+        self,
+        order: PaymentOrder,
+        bank: PaymentBankConfiguration,
+        *,
+        transactions: list[PaymentTransaction] | None = None,
     ) -> PaymentOrderResponse:
         amount = format(order.amount, "f")
         query = urlencode(
@@ -345,6 +418,18 @@ class PaymentService:
             f"https://img.vietqr.io/image/{quote(bank.bank_bin, safe='')}-"
             f"{quote(bank.account_number, safe='')}-compact2.png?{query}"
         )
+        tx_items = [
+            RecruiterPaymentTransactionResponse(
+                id=tx.id,
+                provider=tx.provider,
+                provider_transaction_id=tx.provider_transaction_id,
+                reference_code=tx.reference_code,
+                amount=tx.amount,
+                transaction_date=tx.transaction_date,
+                disposition=tx.disposition,
+            )
+            for tx in (transactions or [])
+        ]
         return PaymentOrderResponse(
             id=order.id,
             status=order.status,
@@ -372,6 +457,7 @@ class PaymentService:
             expires_at=order.expires_at,
             paid_at=order.paid_at,
             created_at=order.created_at,
+            transactions=tx_items,
         )
 
     @staticmethod

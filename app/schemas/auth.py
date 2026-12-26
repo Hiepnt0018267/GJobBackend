@@ -93,6 +93,7 @@ class UserPublic(BaseModel):
     email_verified_at: datetime | None
     created_at: datetime
     has_local_password: bool
+    has_google_linked: bool = False
 
     model_config = {"from_attributes": True}
 

@@ -212,6 +212,57 @@ class PaymentRepository:
             .all()
         )
 
+    def list_recruiter_orders(
+        self,
+        recruiter_id: uuid.UUID,
+        *,
+        search: str | None,
+        order_status: PaymentOrderStatus | None,
+        date_from: datetime | None = None,
+        date_to: datetime | None = None,
+        page: int,
+        page_size: int,
+    ) -> tuple[list[PaymentOrder], int]:
+        query = self.db.query(PaymentOrder).filter(PaymentOrder.recruiter_id == recruiter_id)
+        if search:
+            pattern = f"%{search}%"
+            query = query.filter(
+                or_(
+                    PaymentOrder.payment_code.ilike(pattern),
+                    PaymentOrder.plan_name_snapshot.ilike(pattern),
+                    PaymentOrder.plan_code_snapshot.ilike(pattern),
+                )
+            )
+        if date_from:
+            query = query.filter(PaymentOrder.created_at >= date_from)
+        if date_to:
+            query = query.filter(PaymentOrder.created_at < date_to)
+        query = self._filter_effective_order_status(query, order_status)
+        total = query.count()
+        items = (
+            query.order_by(PaymentOrder.created_at.desc(), PaymentOrder.id.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+            .all()
+        )
+        return items, total
+
+    def recruiter_payment_summary(self, recruiter_id: uuid.UUID) -> dict[str, object]:
+        base = self.db.query(PaymentOrder).filter(PaymentOrder.recruiter_id == recruiter_id)
+        paid = base.filter(PaymentOrder.status == PaymentOrderStatus.PAID)
+        now = func.now()
+        pending = base.filter(
+            PaymentOrder.status == PaymentOrderStatus.PENDING,
+            PaymentOrder.expires_at > now,
+        )
+        total_spent = paid.with_entities(func.coalesce(func.sum(PaymentOrder.amount), 0)).scalar()
+        return {
+            "total_orders": base.count(),
+            "paid_orders": paid.count(),
+            "pending_orders": pending.count(),
+            "total_spent": total_spent,
+        }
+
     def admin_payment_summary(
         self,
         *,

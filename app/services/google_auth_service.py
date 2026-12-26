@@ -161,6 +161,7 @@ class GoogleAuthService:
         record.used_at = self._now()
         try:
             self.db.commit()
+            self.db.refresh(user)
         except IntegrityError:
             self.db.rollback()
             raise_auth_error(409, "GOOGLE_LINK_CONFLICT", "Google identity is already linked.")

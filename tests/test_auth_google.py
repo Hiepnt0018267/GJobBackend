@@ -306,3 +306,46 @@ def test_google_link_preserves_paid_subscription(monkeypatch):
         assert preserved is not None
         assert preserved.status == SubscriptionStatus.ACTIVE
         assert preserved.expires_at == expires_at
+
+
+def test_user_has_google_linked_reflects_identity_state(monkeypatch):
+    email = f"local-{uuid.uuid4()}@example.com"
+    with SessionLocal() as db:
+        db.add(
+            User(
+                email=email,
+                password_hash=hash_password("password123"),
+                full_name="Link State User",
+                role=UserRole.RECRUITER,
+                email_verified=True,
+            )
+        )
+        db.commit()
+
+    login = client.post("/api/v1/auth/login", json={"email": email, "password": "password123"})
+    assert login.status_code == 200
+    assert login.json()["user"]["has_google_linked"] is False
+    token = login.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    me_before = client.get("/api/v1/auth/me", headers=headers)
+    assert me_before.status_code == 200
+    assert me_before.json()["has_google_linked"] is False
+
+    profile_before = client.get("/api/v1/users/me", headers=headers)
+    assert profile_before.status_code == 200
+    assert profile_before.json()["has_google_linked"] is False
+
+    google_claim(monkeypatch, email)
+    google_res = client.post("/api/v1/auth/google", json={"credential": "mock"})
+    assert google_res.status_code == 200
+    assert google_res.json()["status"] == "AUTHENTICATED"
+    assert google_res.json()["user"]["has_google_linked"] is True
+
+    me_after = client.get("/api/v1/auth/me", headers=headers)
+    assert me_after.status_code == 200
+    assert me_after.json()["has_google_linked"] is True
+
+    profile_after = client.get("/api/v1/users/me", headers=headers)
+    assert profile_after.status_code == 200
+    assert profile_after.json()["has_google_linked"] is True

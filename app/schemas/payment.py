@@ -32,6 +32,16 @@ class PaymentQrResponse(BaseModel):
     image_url: str
 
 
+class RecruiterPaymentTransactionResponse(BaseModel):
+    id: uuid.UUID
+    provider: PaymentProvider
+    provider_transaction_id: str
+    reference_code: str | None
+    amount: Decimal
+    transaction_date: datetime
+    disposition: PaymentDisposition
+
+
 class PaymentOrderResponse(BaseModel):
     id: uuid.UUID
     status: PaymentOrderStatus
@@ -48,6 +58,7 @@ class PaymentOrderResponse(BaseModel):
     expires_at: datetime
     paid_at: datetime | None
     created_at: datetime
+    transactions: list[RecruiterPaymentTransactionResponse] = Field(default_factory=list)
 
 
 class SePayWebhookPayload(BaseModel):
@@ -155,3 +166,36 @@ class AdminPaymentSummaryResponse(BaseModel):
     needs_review: int
     pending_orders: int
     paid_orders: int
+
+
+class RecruiterPaymentOrderItemResponse(BaseModel):
+    id: uuid.UUID
+    payment_code: str
+    status: PaymentOrderStatus
+    plan_code: str
+    plan_name: str
+    billing_period: str
+    duration_days: int
+    amount: Decimal
+    original_amount: Decimal
+    discount_percent: int
+    discount_amount: Decimal
+    currency: str
+    expires_at: datetime
+    paid_at: datetime | None
+    created_at: datetime
+
+
+class RecruiterPaymentOrderSummaryResponse(BaseModel):
+    total_orders: int
+    paid_orders: int
+    pending_orders: int
+    total_spent: Decimal
+
+
+class RecruiterPaymentOrderListResponse(BaseModel):
+    items: list[RecruiterPaymentOrderItemResponse]
+    summary: RecruiterPaymentOrderSummaryResponse
+    total: int
+    page: int
+    page_size: int
